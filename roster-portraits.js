@@ -425,7 +425,7 @@ function validRosterPortrait(value) {
       }
       list.addEventListener('input', update);
       if (existing) list.addEventListener('change', update);
-      commit.onclick = () => {
+      commit.onclick = async () => {
         const ready = selections();
         if (!ready.length) return;
         if (!existing) {
@@ -443,7 +443,9 @@ function validRosterPortrait(value) {
           else next.push({line: (newName || field).value.trim().replace(/\s+/g, ' '), g: 0, portrait: tile.photo});
         }
         let saveError = '';
-        if (!save(next, message => { saveError = message; })) {
+        commit.disabled = true;
+        if (!await save(next, message => { saveError = message; })) {
+          commit.disabled = false;
           progress.textContent = saveError || 'Impossible d’enregistrer les portraits sur cet appareil.';
           return;
         }
