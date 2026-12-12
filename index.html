@@ -72,16 +72,27 @@ function sessionBreakdown(ds){
  return '<div style="border-top:1px solid #d5e0dc;padding:12px 0"><b>Fiche '+(i+1)+' · Poule '+E(x.data.pool)+' · '+t.w+' V / '+(t.n-t.w)+' D</b> <small>'+(x.validated?'Validée':'À vérifier')+'</small>'+scoreTable(x.data)+'</div>'
  }).join("");
 }
+function pupilPoolLines(a,j){
+ const rows=[];
+ for(const t of tournaments().filter(t=>t.session===j&&t.players.includes(a.id))){
+  for(const m of t.matches){
+   if(m.a!==a.id&&m.b!==a.id||dispensed(m.a,j)||dispensed(m.b,j)||!scorePair(m.sa,m.sb,t.target,t.gap===true))continue;
+   const own=m.a===a.id,x=own?m.sa:m.sb,y=own?m.sb:m.sa;
+   rows.push('<tr><td>'+E(t.title)+' · P'+(m.g+1)+'</td><td>'+E(name(own?m.b:m.a))+'</td><td>'+(m.leg===1?'Aller':'Retour')+'</td><td>'+x+' – '+y+'</td><td><b style="color:'+(x>y?'#126345':'#a32a30')+'">'+(x>y?'Gagné':'Perdu')+'</b></td></tr>');
+  }
+ }
+ return rows.length?'<div class="scroll"><table><tr><th>Tournoi</th><th>Adversaire</th><th>Match</th><th>Élève – Adv.</th><th>Résultat</th></tr>'+rows.join("")+'</table></div>':"";
+}
 function memoDashboard(a){const docs=studentDocs(a),q=cycleStats(a),d=declaredResults(a),pending=docs.filter(x=>!x.validated).length,m=rec(a.id,"memo"),choice=docs.filter(x=>x.kind==="choice").at(-1);const rate=q.n?Math.round(q.w/q.n*100):null;const kpi=(label,value,cls="")=>'<div class="md-kpi '+cls+'"><small>'+label+'</small><strong>'+E(String(value))+'</strong></div>';let h='<section id="memo-dashboard" class="md-dashboard"><div class="md-head"><div><small>SUIVI INDIVIDUEL · BADMINTON</small><h2>Tableau de bord</h2></div><div class="md-status '+(pending?"pending":"done")+'">'+pending+' fiche'+(pending===1?"":"s")+' à vérifier</div></div><nav class="md-tabs no-print">'+[["overview","Synthèse"],["productions","Productions"],["progress","Progression"],["memo","Observations & BAC"]].map(([k,l])=>'<button class="'+(memoTab===k?"":"secondary")+'" onclick="selectMemoTab(\''+k+'\')">'+l+'</button>').join("")+'</nav>';
 if(memoTab==="overview"){
  const active=Array.from({length:10},(_,i)=>i).filter(i=>docs.some(x=>x.session===i+1)||cycleStats(a,i).n).reverse();
- const submitted=docs.some(x=>x.kind==="matches"&&!x.rejected);
+ const hasPools=active.some(i=>pupilPoolLines(a,i));const submitted=!hasPools&&docs.some(x=>x.kind==="matches"&&!x.rejected);
  h+='<div class="md-summary"><b>'+(submitted?"Matchs transmis par l’élève · cycle":"Matchs validés · cycle")+'</b>'+matchBoard(submitted?d:q)+'</div>';
  if(submitted)h+='<details><summary>Bilan retenu par le professeur · '+q.n+' matchs · '+q.w+' V / '+(q.n-q.w)+' D</summary>'+matchBoard(q)+'<p>Fiches validées uniquement. Les tournois du professeur sont prioritaires pour une même séance. Les deux bilans ne se cumulent pas.</p></details>';
  h+='<h3>Séances avec activité</h3>'+(active.length?active.map((i,k)=>{
- const ds=docs.filter(x=>x.session===i+1),t=cycleStats(a,i),matches=ds.filter(x=>x.kind==="matches"&&!x.rejected),z=matches.length?declaredResults(a,i):t;
+ const ds=docs.filter(x=>x.session===i+1),t=cycleStats(a,i),matches=ds.filter(x=>x.kind==="matches"&&!x.rejected),poolRows=pupilPoolLines(a,i),z=matches.length&&!poolRows?declaredResults(a,i):t;
  const p=ds.filter(x=>!x.validated).length;
- return '<details class="md-summary" '+(!k?'open':'')+'><summary><b>S'+(i+1)+' · '+z.n+' matchs · '+z.w+' V / '+(z.n-z.w)+' D</b> · '+(p?p+' fiche(s) à vérifier':'Vérifié')+'</summary><p>'+ds.filter(x=>x.kind==="arb").length+' arbitrage(s) · '+ds.filter(x=>x.kind==="coach").length+' coaching(s) · '+ds.filter(x=>x.kind==="choice").length+' choix BAC</p>' + (matches.length?'<p><b>Total S'+(i+1)+' · '+matches.length+' fiche(s) de matchs · '+z.pf+' points marqués · '+z.pa+' encaissés</b></p>'+sessionBreakdown(ds):"")+(p?'<button onclick="validateSessionDocs('+(i+1)+')">Valider les '+p+' fiche(s) de S'+(i+1)+'</button> ':"")+(ds.length?'<button class="secondary" onclick="selectMemoSession('+(i+1)+')">Voir les fiches de S'+(i+1)+'</button>':'')+'</details>'
+ return '<details class="md-summary" '+(!k?'open':'')+'><summary><b>S'+(i+1)+' · '+z.n+' matchs · '+z.w+' V / '+(z.n-z.w)+' D</b> · '+(p?p+' fiche(s) à vérifier':'Vérifié')+'</summary><p>'+ds.filter(x=>x.kind==="arb").length+' arbitrage(s) · '+ds.filter(x=>x.kind==="coach").length+' coaching(s) · '+ds.filter(x=>x.kind==="choice").length+' choix BAC</p>' + (poolRows?'<b>Scores retenus · '+t.pf+' points marqués · '+t.pa+' encaissés</b>'+poolRows+(matches.length?'<details><summary>Déclarations élèves · non cumulées avec le tournoi</summary>'+sessionBreakdown(ds)+'</details>':''):matches.length?'<p><b>Total S'+(i+1)+' · '+matches.length+' fiche(s) de matchs · '+z.pf+' points marqués · '+z.pa+' encaissés</b></p>'+sessionBreakdown(ds):"")+(p?'<button onclick="validateSessionDocs('+(i+1)+')">Valider les '+p+' fiche(s) de S'+(i+1)+'</button> ':"")+(ds.length?'<button class="secondary" onclick="selectMemoSession('+(i+1)+')">Voir les fiches de S'+(i+1)+'</button>':'')+'</details>'
  }).join(""):'<p>Aucune fiche ni rencontre enregistrée.</p>')+'<h3>Choix BAC</h3><div class="md-declared"><b>'+E(m.role||"Rôle non défini")+' · '+E(m.split||"Répartition non définie")+'</b><p>Dernière déclaration : '+E(choice?choice.data.role+" · "+choice.data.split:"Aucune")+'</p></div>'}
 return h+'</section>'}
 function memoPage(){const a=students().find(z=>z.id===sid());let h='<h2>Fiche individuelle</h2><details class="no-print"><summary>Changer d’élève</summary>'+choose()+'</details>';if(!a)return h+'<p>Créez ou sélectionnez une classe.</p>';const m=rec(a.id,"memo"),last=k=>{for(let i=5;i>=0;i--){let v=rec(a.id,i)[k];if(v&&!dispensed(a.id,i))return "D"+v+" (S"+(i+1)+")"}return "Non observé"};h+='<article id="memo-detail"><div class="no-print">'+btn("Retour au trombinoscope","classSub(\'history\')")+'</div><div class="row">'+portrait(a)+'<div><h2>'+E(a.name)+'</h2><p>'+E(cls().name)+'</p></div></div>'+memoDashboard(a)+(memoTab==="progress"?cycleReport(a):"")+(memoTab==="productions"?docsPanel(a):"")+'<div class="md-memo-content" '+(memoTab==="memo"?'':'hidden')+'><div class="grid">'+[["Technique",last("tech")],["Tactique",last("tact")],["Entraînement",last("train")],["Arbitrage",last("arb")],["Coaching",last("coach")]].map(([k,v])=>'<div class="panel"><b>'+k+'</b><p>'+E(v)+'</p></div>').join("")+'</div><p class="muted">Dernier degré observé en entraînement, non certificatif.</p>';for(const [k,label] of [["strength","Points forts"],["weakness","Points faibles"],["goal","Objectif prioritaire"],["exercise","Exercice conseillé"],["note","Mémo libre / observations"]])h+='<label>'+label+'</label><textarea onchange="put(sid(),\'memo\',\''+k+'\',this.value)">'+E(m[k])+'</textarea><div class="print-value">'+E(m[k])+'</div>';h+='<h3>Choix prévisionnels pour le BAC</h3><label>Rôle AFL3</label><select onchange="put(sid(),\'memo\',\'role\',this.value)">'+options([["","À déterminer"],["Arbitre","Arbitre"],["Coach","Coach"]],m.role)+'</select><label>Répartition AFL2 / AFL3</label><select onchange="put(sid(),\'memo\',\'split\',this.value)">'+options([["","À déterminer"],["2 / 6","2 / 6"],["4 / 4","4 / 4"],["6 / 2","6 / 2"]],m.split)+'</select><div class="print-value">'+E(m.role||"À déterminer")+' · '+E(m.split||"À déterminer")+'</div></div></article><div '+(memoTab==="progress"?'':'hidden')+'><article><h3>Historique des séances</h3><div class="scroll"><table><tr><th>Séance</th><th>Carnet</th><th>Réussites</th><th>Observations</th></tr>'+sessions.map((z,i)=>{const r=rec(a.id,i);return '<tr><td>S'+(i+1)+'</td><td>'+E(r.carnet||"—")+'</td><td>'+E(r.success||"—")+'</td><td>'+E([r.note,tagText(r)].filter(Boolean).join(' · ')||"—")+'</td></tr>'}).join("")+'</table></div></article>'+levelMemo(a.id)+'<article><h3>Résultats des tournois</h3>'+((db.tournaments||[]).filter(t=>t.c===db.active&&t.players.includes(a.id)).map(t=>{const r=ranking(t).find(x=>x.id===a.id);return '<p>'+E(t.title)+' · S'+(t.session+1)+' : '+r.w+' victoire(s) / '+r.n+' match(s) · différentiel '+r.diff+'</p>'}).join("")||'<p>Aucun tournoi renseigné.</p>')+'</article></div>'+btn("Imprimer / enregistrer en PDF","render();window.print()");return h}
@@ -91,7 +102,104 @@ function createTournament(){if(!cls())return;const title=$("ttitle").value.trim(
 function ranking(t){return t.players.map(id=>{let n=0,w=0,pf=0,pa=0;for(const m of t.matches){if(m.a!==id&&m.b!==id)continue;if(dispensed(m.a,t.session)||dispensed(m.b,t.session))continue;if(!scorePair(m.sa,m.sb,t.target,t.gap===true))continue;let a=m.a===id?m.sa:m.sb,b=m.a===id?m.sb:m.sa;n++;w+=Number(a>b);pf+=a;pa+=b}return {id,n,w,pf,pa,diff:pf-pa}}).sort((a,b)=>b.w-a.w||b.diff-a.diff||b.pf-a.pf)}
 function tournamentScore(id,k,v){const t=activeTournament(),m=t?.matches.find(z=>z.id===id);if(!m||dispensed(m.a,t.session)||dispensed(m.b,t.session))return;const n=v===""?null:Number(v);if(n!==null&&(!Number.isInteger(n)||n<0||n>t.target)){alert("Score entre 0 et "+t.target);render();return}m[k]=n;save();const board=$("tboard");if(board)board.innerHTML=rankingHtml(t)}
 function rankingHtml(t){const ranks=ranking(t);return t.groups.map((g,i)=>'<h3>Poule '+(i+1)+'</h3><div class="scroll"><table><tr><th>Élève</th><th>J</th><th>V</th><th>Diff.</th><th>Pts marqués</th></tr>'+ranks.filter(r=>g.includes(r.id)).map(r=>'<tr><td>'+E(name(r.id))+'</td><td>'+r.n+'</td><td>'+r.w+'</td><td>'+r.diff+'</td><td>'+r.pf+'</td></tr>').join("")+'</table></div>').join("")}
-function tournamentPage(){let h='<h3>Matchs d’entraînement</h3>';if(!cls())return h;h+='<article><label>Tournoi existant</label><select onchange="tournamentId=this.value;render()">'+options([["","Créer un tournoi"],...tournaments().filter(t=>t.session===s).map(t=>[t.id,t.title+" · S"+(t.session+1)])],tournamentId)+'</select></article>';const t=activeTournament();if(!t){h+='<article><label>Nom du tournoi</label><input id="ttitle" value="Tournoi S'+(s+1)+'"><div class="grid"><label>Points par match<select id="ttarget">'+options([7,11,15,21].map(x=>[x,x]),11)+'</select></label><label>Fin du match<select id="tgap"><option value="1">Deux points d’écart</option><option value="0">Points secs</option></select></label><label>Format<select id="tlegs">'+options([[1,"Aller simple"],[2,"Aller-retour"]],groupConfig().legs)+'</select></label><label>Taille maximale des poules<select id="tsize">'+options([3,4,5,6].map(x=>[x,x]),4)+'</select></label></div><label><input id="tlevel" type="checkbox" '+(s>=2?"checked":"")+'> Utiliser les poules validées de la séance</label><p class="muted">Décochez pour un tournoi libre, sans incidence sur les propositions de montée / descente.</p><div class="row">'+btn("Tout sélectionner","document.querySelectorAll(\'.tplayer\').forEach(x=>x.checked=true)")+btn("Tout désélectionner","document.querySelectorAll(\'.tplayer\').forEach(x=>x.checked=false)")+'</div><div class="grid">'+eligible(s).map(a=>'<label class="row"><input class="tplayer" type="checkbox" checked value="'+E(a.id)+'">'+portrait(a)+E(a.name)+'</label>').join("")+'</div>'+btn("Créer les poules et matchs","createTournament()")+'</article>';return h}h+='<article><h3>'+E(t.title)+' · S'+(t.session+1)+'</h3><p>Matchs en '+t.target+' points, '+(t.gap?"deux points d’écart, ":"points secs, ")+(t.legs===2?"aller-retour":"aller simple")+'. Classement par victoires, puis différence de points, puis points marqués. Égalités restantes non départagées.</p><div id="tboard">'+rankingHtml(t)+'</div></article>';const roleMap=rotationPlan(t);for(let i=0;i<t.groups.length;i++){h+='<article><h3>Matchs — Poule '+(i+1)+'</h3><div class="scroll"><table><tr><th>Rencontre</th><th>Rôles</th><th>Résultat</th></tr>'+t.matches.filter(m=>m.g===i).map(m=>'<tr><td>'+E(name(m.a))+' / '+E(name(m.b))+' · '+(m.leg===1?"Aller":"Retour")+'</td><td>'+E(roleText(roleMap[m.id]))+'</td>'+'<td>'+scoreQuick(t,m)+'</td>'+'</tr>').join("")+'</table></div></article>'}return h+programPanel(t)+btn("Imprimer les résultats","window.print()")}
+function poolInbox(t){
+ const live=t.matches.filter(m=>!dispensed(m.a,t.session)&&!dispensed(m.b,t.session));
+ const done=live.filter(m=>scorePair(m.sa,m.sb,t.target,t.gap===true)).length;
+ const count=students().flatMap(a=>studentDocs(a)).filter(d=>d.session===t.session+1&&d.kind==="matches"&&!d.rejected).length;
+ return `<article id="poolInbox" style="border:2px solid #287861;scroll-margin-top:100px"><div class="row"><h3>Fin de séance · S${t.session+1}</h3><b>${done} / ${live.length} matchs renseignés</b></div>
+ <progress style="width:100%;accent-color:#167558" max="${live.length||1}" value="${done}"></progress>
+ <p>Choisissez les fichiers des élèves, puis vérifiez les scores avant de mettre à jour les poules.</p>
+ <div class="row"><button onclick="$('poolFiles').click()">Récupérer les scores</button><input hidden type="file" id="poolFiles" multiple accept=".json,application/json" onchange="readPoolFiles(this)">
+ ${count?'<button class="secondary" onclick="reviewStoredScores()">Reprendre les fiches reçues ('+count+')</button>':''}</div>
+ <small>Matchs d’entraînement uniquement. Les fiches d’arbitrage, de coaching et de choix BAC restent à importer dans Espace élève.</small>
+ <div id="poolReview" role="status"></div></article>`;
+}
+function reviewStoredScores(){
+ const t=activeTournament();
+ const docs=students().flatMap(a=>studentDocs(a).filter(d=>d.kind==="matches"&&!d.rejected&&d.session===t.session+1).map(d=>({...d,code:studentCode(a)})));
+ previewPool(t,docs,[]);
+}
+async function readPoolFiles(input){
+ const t=activeTournament(),files=[...input.files],docs=[],issues=[];
+ input.value="";
+ for(const f of files){
+  try{
+   if(f.size>1000000)throw Error("Fichier trop volumineux");
+   const x=JSON.parse(await f.text()),batch=x.schema==="vauban-badminton-session-v1"?x.docs:[x];
+   if(!Array.isArray(batch)||!batch.length||batch.length>150)throw Error("Fichier non reconnu");
+   for(const raw of batch){
+    try{
+     if(raw.kind!=="matches"){issues.push(f.name+" · Fiche hors matchs ignorée");continue}
+     docs.push(cleanStudentDoc(raw));
+    }catch(e){issues.push(f.name+" · "+e.message)}
+   }
+  }catch(e){issues.push(f.name+" · "+e.message)}
+ }
+ if(t===activeTournament()&&input.isConnected)previewPool(t,docs,issues);
+}
+function previewPool(t,docs,issues){
+ const box=$("poolReview"),proposals=new Map();
+ const norm=v=>String(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
+ for(const d of docs){
+  const found=students().filter(a=>studentCode(a)===d.code);
+  const a=found[0],q=d.data,g=q.pool-1,team=t.groups[g];
+  const skip=reason=>issues.push((a?.name||d.name)+" · S"+d.session+" · Poule "+q.pool+" · "+reason);
+  if(d.session!==t.session+1){skip("Autre séance");continue}
+  if(q.tournament&&q.tournament!==t.id){skip("Autre tournoi");continue}
+  if(found.length!==1||d.code==="TEST2027"){skip("Code inconnu ou ambigu dans cette classe");continue}
+  if(!team?.includes(a.id)){skip("Élève absent de cette poule");continue}
+  if(q.target!==t.target){skip("Format de points différent");continue}
+  for(const line of matchLines(q)){
+   const leg=line.leg==="Aller"?1:2;
+   const roster=team.filter(id=>id!==a.id);
+   let opponents=roster.filter(id=>norm(name(id))===norm(line.opponent));
+   if(!opponents.length&&norm(line.opponent))opponents=roster.filter(id=>norm(name(id)).split(" ").includes(norm(line.opponent)));
+   const opp=opponents[0],m=t.matches.find(m=>m.g===g&&m.leg===leg&&((m.a===a.id&&m.b===opp)||(m.b===a.id&&m.a===opp)));
+   const report=reason=>skip(line.opponent+" · "+line.leg+" "+line.x+"–"+line.y+" · "+reason);
+   if(opponents.length!==1||!m){report("Adversaire ou rencontre à vérifier");continue}
+   if(dispensed(m.a,t.session)||dispensed(m.b,t.session)){report("Match neutralisé");continue}
+   if(!line.ok||!scorePair(line.x,line.y,t.target,t.gap===true)){report("Score incompatible avec le tournoi");continue}
+   if(!proposals.has(m))proposals.set(m,new Map());
+   const scores=proposals.get(m),pair=m.a===a.id?[line.x,line.y]:[line.y,line.x],key=pair.join("–");
+   if(!scores.has(key))scores.set(key,{pair,authors:new Set()});
+   scores.get(key).authors.add(a.id);
+  }
+ }
+ const rows=[...proposals].sort(([a],[b])=>a.g-b.g||a.leg-b.leg);
+ let ready=0,same=0,conflicts=0;
+ const html=rows.map(([m,scores],i)=>{
+  const filled=m.sa!=null||m.sb!=null,existing=m.sa+"–"+m.sb;
+  const conflict=scores.size>1||filled&&!scores.has(existing);
+  const identical=filled&&!conflict;
+  if(conflict)conflicts++;else if(identical)same++;else ready++;
+  return `<tr><td>P${m.g+1} · ${m.leg===1?'Aller':'Retour'}</td><td>${E(name(m.a))} / ${E(name(m.b))}</td><td>${[...scores].map(([key,v])=>'<b>'+key+'</b> · '+[...v.authors].map(id=>E(name(id))).join(', ')).join('<br>')}</td><td>${conflict?'<b style="color:#a73535">À arbitrer</b>'+(filled?' · score conservé '+E(existing):''):identical?'Déjà saisi':'<label><input type="checkbox" data-pool-row="'+i+'" checked> Retenir</label>'}</td></tr>`
+ }).join("");
+ box.innerHTML=`<h3>${ready} à intégrer · ${same} déjà saisis · ${conflicts} désaccord(s)</h3>
+ ${html?'<div class="scroll"><table><tr><th>Poule</th><th>Joueurs</th><th>Score · déclaré par</th><th>Décision</th></tr>'+html+'</table></div>':''}
+ ${issues.length?'<details open><summary>'+issues.length+' élément(s) non repris</summary><ul>'+issues.map(x=>'<li>'+E(x)+'</li>').join("")+'</ul></details>':''}
+ ${conflicts?'<p>Les désaccords ne sont pas importés. Tranchez avec « Saisir » dans les matchs de la poule.</p>':''}
+ ${ready?'<button id="applyPool">Valider les scores cochés</button>':''}<p id="poolNote"></p>`;
+ if(!ready)return;
+ $("applyPool").onclick=async function(){
+  if(t!==activeTournament())return;
+  const chosen=[...box.querySelectorAll("[data-pool-row]:checked")].map(el=>rows[Number(el.dataset.poolRow)]);
+  if(!chosen.length){$("poolNote").textContent="Cochez les scores à retenir.";return}
+  if(chosen.some(([m,scores])=>scores.size!==1||m.sa!=null||m.sb!=null||dispensed(m.a,t.session)||dispensed(m.b,t.session)))return previewPool(t,docs,[]);
+  this.disabled=true;
+  for(const [m,scores] of chosen)[m.sa,m.sb]=scores.values().next().value.pair;
+  if(!await save()){
+   for(const [m] of chosen)m.sa=m.sb=null;
+   this.disabled=false;alert("Échec de sauvegarde. Aucun score importé.");return;
+  }
+  if(t===activeTournament()&&box.isConnected){
+   render();previewPool(t,docs,[]);
+   $("poolNote").textContent="✓ "+chosen.length+" score(s) enregistré(s). Classement et fiches individuelles actualisés.";
+   $("poolInbox").scrollIntoView({block:"start"});
+  }
+ };
+}
+
+function tournamentPage(){let h='<h3>Matchs d’entraînement · S'+(s+1)+'</h3>';if(!cls())return h;h+='<article><label>Tournoi existant</label><select onchange="tournamentId=this.value;render()">'+options([["","Créer un tournoi"],...tournaments().filter(t=>t.session===s).map(t=>[t.id,t.title+" · S"+(t.session+1)])],tournamentId)+'</select></article>';const t=activeTournament();if(!t){h+='<article><label>Nom du tournoi</label><input id="ttitle" value="Tournoi S'+(s+1)+'"><div class="grid"><label>Points par match<select id="ttarget">'+options([7,11,15,21].map(x=>[x,x]),11)+'</select></label><label>Fin du match<select id="tgap"><option value="1">Deux points d’écart</option><option value="0">Points secs</option></select></label><label>Format<select id="tlegs">'+options([[1,"Aller simple"],[2,"Aller-retour"]],groupConfig().legs)+'</select></label><label>Taille maximale des poules<select id="tsize">'+options([3,4,5,6].map(x=>[x,x]),4)+'</select></label></div><label><input id="tlevel" type="checkbox" '+(s>=2?"checked":"")+'> Utiliser les poules validées de la séance</label><p class="muted">Décochez pour un tournoi libre, sans incidence sur les propositions de montée / descente.</p><div class="row">'+btn("Tout sélectionner","document.querySelectorAll(\'.tplayer\').forEach(x=>x.checked=true)")+btn("Tout désélectionner","document.querySelectorAll(\'.tplayer\').forEach(x=>x.checked=false)")+'</div><div class="grid">'+eligible(s).map(a=>'<label class="row"><input class="tplayer" type="checkbox" checked value="'+E(a.id)+'">'+portrait(a)+E(a.name)+'</label>').join("")+'</div>'+btn("Créer les poules et matchs","createTournament()")+'</article>';return h}h+=poolInbox(t);h+='<article><h3>'+E(t.title)+' · S'+(t.session+1)+'</h3><p>Matchs en '+t.target+' points, '+(t.gap?"deux points d’écart, ":"points secs, ")+(t.legs===2?"aller-retour":"aller simple")+'. Classement par victoires, puis différence de points, puis points marqués. Égalités restantes non départagées.</p><div id="tboard">'+rankingHtml(t)+'</div></article>';const roleMap=rotationPlan(t);for(let i=0;i<t.groups.length;i++){h+='<article><h3>Matchs — Poule '+(i+1)+'</h3><div class="scroll"><table><tr><th>Rencontre</th><th>Rôles</th><th>Résultat</th></tr>'+t.matches.filter(m=>m.g===i).map(m=>'<tr><td>'+E(name(m.a))+' / '+E(name(m.b))+' · '+(m.leg===1?"Aller":"Retour")+'</td><td>'+E(roleText(roleMap[m.id]))+'</td>'+'<td>'+scoreQuick(t,m)+'</td>'+'</tr>').join("")+'</table></div></article>'}return h+programPanel(t)+btn("Imprimer les résultats","window.print()")}
 
 
 const descriptions={
@@ -287,8 +395,8 @@ function groupSettings(){const c=groupConfig(),p=groupRecommendation(eligible(s)
 function setGroupConfig(k,v,min,max){v=Number(v);if(!Number.isInteger(v)||v<min||v>max)return alert("Valeur hors limites.");cls().groupConfig??={};cls().groupConfig[s]={...groupConfig(),[k]:v};save();render()}
 function rotationPlan(t){const counts={},out={};for(const id of t.players)counts[id]={arb:0,coach:0};for(const m of t.matches){const rest=t.groups[m.g].filter(id=>id!==m.a&&id!==m.b&&!dispensed(id,t.session));const choose=(arr,k)=>arr.slice().sort((a,b)=>counts[a][k]-counts[b][k]||((rec(b,"memo").role===(k==="arb"?"Arbitre":"Coach"))?1:0)-((rec(a,"memo").role===(k==="arb"?"Arbitre":"Coach"))?1:0)||String(a).localeCompare(String(b)))[0];const arb=choose(rest,"arb");if(arb)counts[arb].arb++;const coaches=[];const players=m.leg===2?[m.b,m.a]:[m.a,m.b];for(const player of players){const coach=choose(rest.filter(x=>x!==arb&&!coaches.some(c=>c.id===x)),"coach");if(coach){counts[coach].coach++;coaches.push({id:coach,player})}}out[m.id]={arb,coaches}}return out}
 function roleText(r){return (r.arb?"Arb. "+name(r.arb):"Arbitre à prévoir")+" · "+(r.coaches.length?r.coaches.map(c=>name(c.id)+" → "+name(c.player)).join(" / "):"Coach externe à prévoir")+(r.coaches.length===1?" · 2e coach à prévoir si nécessaire":"")}
-function exportProgram(i){const t=activeTournament(),a=students()[i];if(!t||!a)return;const roles=rotationPlan(t),g=t.groups.findIndex(g=>g.includes(a.id));if(g<0)return;const matches=t.matches.filter(m=>m.g===g).flatMap((m,j)=>{const r=roles[m.id],role=m.a===a.id||m.b===a.id?"Joueur":r.arb===a.id?"Arbitre":r.coaches.some(c=>c.id===a.id)?"Coach":null;return role?[{order:j+1,leg:m.leg,a:name(m.a),b:name(m.b),role,partner:r.coaches.find(c=>c.id===a.id)?name(r.coaches.find(c=>c.id===a.id).player):"",target:t.target}]:[]});const file={schema:"vauban-badminton-program-v1",code:studentCode(a),name:a.name,session:t.session+1,pool:g+1,matches};const u=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:"application/json"})),el=document.createElement("a");el.href=u;el.download="Programme-S"+file.session+"-"+file.code+".json";el.click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
-function programPanel(t){return '<article><h3>Programme individuel · à transmettre en privé</h3><p>Chaque fichier contient les rencontres et les rôles attribués. Les élèves importent leur programme dans leur espace.</p><div class="row">'+students().map((a,i)=>t.players.includes(a.id)?btn(E(a.name),"exportProgram("+i+")"):"").join("")+'</div></article>'}
+function exportProgram(i){const t=activeTournament(),a=students()[i];if(!t||!a)return;const roles=rotationPlan(t),g=t.groups.findIndex(g=>g.includes(a.id));if(g<0)return;const matches=t.matches.filter(m=>m.g===g).flatMap((m,j)=>{const r=roles[m.id],role=m.a===a.id||m.b===a.id?"Joueur":r.arb===a.id?"Arbitre":r.coaches.some(c=>c.id===a.id)?"Coach":null;return role?[{order:j+1,leg:m.leg,a:name(m.a),b:name(m.b),role,partner:r.coaches.find(c=>c.id===a.id)?name(r.coaches.find(c=>c.id===a.id).player):"",target:t.target}]:[]});const file={schema:"vauban-badminton-program-v1",code:studentCode(a),name:a.name,session:t.session+1,tournament:t.id,gap:!!t.gap,legs:t.legs,pool:g+1,matches};const u=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:"application/json"})),el=document.createElement("a");el.href=u;el.download="Programme-S"+file.session+"-"+file.code+".json";el.click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+function programPanel(t){return '<article><h3>Programme individuel · à transmettre en privé</h3><p>Chaque fichier contient les rencontres et les rôles attribués. Les élèves ouvrent Mon programme de poule et importent leur fichier. Ils saisissent leurs scores puis partagent leur fichier de séance. Utilisez Récupérer les scores en haut du tournoi.</p><div class="row">'+students().map((a,i)=>t.players.includes(a.id)?btn(E(a.name),"exportProgram("+i+")"):"").join("")+'</div></article>'}
 
 
 function appPrefs(){return {school:"Lycée Vauban",teacher:"J. BARLETTA",group:"T-ABCDE",...(db.preferences||{})}}
@@ -301,7 +409,7 @@ function teacherHelp(){return '<h2>Tutoriel professeur</h2><p>Badminton · Objec
 ["Appel","Dans Ma classe, choisissez la séance puis Appel. Renseignez absences et dispenses, confirmez les présents."],
 ["S1 / S2 : classement","Affectez chaque élève au terrain atteint (T1 = meilleur niveau). Validez. Si S1 a été perdue, S2 suffit."],
 ["S3 à S6 : poules","Indiquez terrains, durée et format. Générez les poules de 3 à 6, ajustez et validez. Annoncez les poules à l’oral."],
-["Rencontres","Créez un tournoi utilisant les poules validées, saisissez les scores. Après résultats complets, préparez les échanges proposés pour la séance suivante."],
+["Rencontres","Créez un tournoi. Dans Matchs, utilisez Récupérer les scores puis validez les rencontres cochées. Saisissez les désaccords manuellement. Après résultats complets, préparez les échanges proposés pour la séance suivante."],
 ["Accès élève","Dans l’onglet Espace élève, copiez le lien commun pour Pronote et communiquez chaque code individuel en privé une seule fois. Le code identifie les productions, ce n’est pas un mot de passe."],
 ["Réception des fiches","L’élève enregistre ses fiches, puis transmet sa séance par le menu de partage (AirDrop si disponible). Acceptez les fichiers et importez-les ensemble dans Espace élève. Vérifiez le nom et validez les traces dans le mémo individuel."],
 ["Carnet","L’élève utilise Récupérer mon travail pour copier son bilan et ouvrir le carnet V2, ou enregistrer un fichier compatible à importer ultérieurement."],
@@ -310,7 +418,7 @@ function teacherHelp(){return '<h2>Tutoriel professeur</h2><p>Badminton · Objec
 ].map(([t,d],i)=>'<article><h3>'+(i+1)+'. '+E(t)+'</h3><p>'+E(d)+'</p></article>').join("")}
 
 
-function cleanMatchDoc(d){if(!Number.isInteger(d.pool)||d.pool<1||d.pool>30||![3,4,5,6].includes(d.size)||![1,2].includes(d.legs)||![7,11,15,21].includes(d.target)||!Array.isArray(d.rows)||d.rows.length!==d.size-1||typeof d.analysis!=="string"||d.analysis.length>2000)throw Error("Fiche rencontres invalide");const seen=new Set();let n=0,w=0,pf=0,pa=0;const rows=d.rows.map(r=>{if(!r||typeof r.opponent!=="string"||r.opponent.length>100||!Array.isArray(r.scores)||r.scores.length!==2*d.legs)throw Error("Adversaire invalide");const opponent=r.opponent.trim(),k=opponent.toLocaleLowerCase("fr");if(k&&seen.has(k))throw Error("Adversaire en double");if(k)seen.add(k);for(let l=0;l<d.legs;l++){const a=r.scores[l*2],b=r.scores[l*2+1];if(a===null&&b===null)continue;if(!k||!scorePair(a,b,d.target,d.gap===true))throw Error("Score de rencontre invalide");n++;w+=Number(a>b);pf+=a;pa+=b}return {opponent,scores:r.scores.slice()}});if(!n)throw Error("Aucune rencontre terminée");return {pool:d.pool,size:d.size,legs:d.legs,target:d.target,gap:d.gap===true,rows,analysis:d.analysis,stats:{n,w,pf,pa}}}
+function cleanMatchDoc(d){if(!Number.isInteger(d.pool)||d.pool<1||d.pool>30||![2,3,4,5,6].includes(d.size)||![1,2].includes(d.legs)||![7,11,15,21].includes(d.target)||!Array.isArray(d.rows)||d.rows.length!==d.size-1||typeof d.analysis!=="string"||d.analysis.length>2000)throw Error("Fiche rencontres invalide");const seen=new Set();let n=0,w=0,pf=0,pa=0;const rows=d.rows.map(r=>{if(!r||typeof r.opponent!=="string"||r.opponent.length>100||!Array.isArray(r.scores)||r.scores.length!==2*d.legs)throw Error("Adversaire invalide");const opponent=r.opponent.trim(),k=opponent.toLocaleLowerCase("fr");if(k&&seen.has(k))throw Error("Adversaire en double");if(k)seen.add(k);for(let l=0;l<d.legs;l++){const a=r.scores[l*2],b=r.scores[l*2+1];if(a===null&&b===null)continue;if(!k||!scorePair(a,b,d.target,d.gap===true))throw Error("Score de rencontre invalide");n++;w+=Number(a>b);pf+=a;pa+=b}return {opponent,scores:r.scores.slice()}});if(!n)throw Error("Aucune rencontre terminée");return {tournament:typeof d.tournament==="string"?d.tournament.slice(0,100):"",pool:d.pool,size:d.size,legs:d.legs,target:d.target,gap:d.gap===true,rows,analysis:d.analysis,stats:{n,w,pf,pa}}}
 function studentDocContent(d){if(d.kind!=="matches")return Object.entries(d.data).map(([k,v])=>'<p><b>'+E(k)+'</b> : '+E(Array.isArray(v)?v.join(", "):String(v))+'</p>').join("");const q=d.data;return '<b>Poule '+E(q.pool)+'</b>'+matchBoard(countLines(matchLines(q)))+scoreTable(q)+(q.analysis?'<p><b>Analyse tactique</b> '+E(q.analysis)+'</p>':"")}
 
 
