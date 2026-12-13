@@ -9,10 +9,10 @@ body>header{display:none}#nav{display:block;padding:0;position:sticky;z-index:5}
 const sessions=[["Reprise et diagnostic","Identifier mon niveau initial et respecter les règles du simple.",["Échanges croisés|Par deux, échanger en diagonale puis librement. Chercher 10 échanges réguliers avec replacement.|cross","Montée-descente|Matchs courts, gagnant monte et perdant descend. Observer service, déplacements et fautes.|ladder","Classement initial|Matchs en 11 points, arbitre tournant. Relever les résultats et identifier le profil de jeu.|match"],"Diagnostic déjà réalisé : quel est mon niveau actuel ?","Quel est mon point fort ? Mon point faible ? Quels faits observés le montrent ? Quel objectif pour la prochaine séance ?"],["Déplacer pour créer la rupture","Varier la profondeur et la largeur pour exploiter les espaces libres.",["Alternance long/court|Par deux, distribution haute : alterner dégagé profond et amorti. Deux séries de 10 puis inversion. Se replacer après chaque frappe.|long","Zones bonifiées|En simple, 3 points si le volant tombe directement dans une zone cible avant ou arrière, sinon 1 point. Compter les réussites.|zones","Match de transfert|Match à 11 points sans bonus. Pause à 5 : choisir une zone à exploiter avec le coach.|match"],"Quel objectif personnel vais-je travailler ? Quel indicateur mesurable vais-je relever ?","Combien de points ai-je construits en déplaçant l’adversaire ? Quelle zone ai-je exploitée ? Quel exercice dois-je reprendre ?"],["Prendre l’ascendant dès le service","Utiliser le service pour provoquer un retour favorable et construire l’attaque.",["Services ciblés|10 services courts et 10 longs dans les zones réglementaires. Compter les réussites.|service","Service et troisième frappe|Service, retour du partenaire, troisième frappe adaptée au volant reçu. Alterner les rôles.|third","Match offensif|Match en 7 ou 11 points. Un point supplémentaire si le serveur gagne dans les trois premières frappes.|third"],"Quel service vais-je privilégier et dans quelle intention ?","Quels sont mes résultats sur 10 services courts et longs ? Quel retour ai-je provoqué ? Quelle troisième frappe a été efficace ?"],["Neutraliser et renverser le rapport de force","Sortir d’une situation défavorable, se replacer puis reprendre l’initiative.",["Neutraliser l’attaque|Un joueur attaque de manière contrôlée, l’autre remet haut et profond ou joue une réponse adaptée. Inverser les rôles.|defense","Sortir de la pression|Départ en retard dans un coin, distribution adaptée. Rééquilibrer l’échange avant d’attaquer.|move","Match avec handicap|Départ 0–5, jouer jusqu’à 11. Identifier une adaptation et mesurer l’évolution de l’écart.|handicap"],"Quand je suis en difficulté, quelle réponse vais-je tester ?","Dans quelle situation ai-je neutralisé l’attaque ? Quel choix a permis de reprendre l’initiative ? Quelle évolution du score ?"],["Analyser et adapter son projet de jeu","Exploiter ses forces, une faiblesse adverse et neutraliser un coup fort adverse.",["Observation guidée|Observer un match : relever deux faits sur les forces et faiblesses des joueurs.|observe","Atelier personnel|Choisir un exercice ciblé selon son bilan : service, dégagé, amorti ou replacement. Mesurer les réussites.|zones","Aller-retour|Match aller à 11, analyse, choix tactique, match retour. Coaching d’une minute au premier joueur à 5, changement de côté.|return"],"Quel besoin prioritaire ai-je identifié ? Quel exercice vais-je choisir et pourquoi ?","Quels étaient les scores aller et retour ? Quelle stratégie ai-je changée ? Quels effets ? Quel conseil ai-je donné ou reçu ?"],["Simulation du CCF","Réinvestir les acquis en autonomie et finaliser les choix AFL2/AFL3.",["Échauffement autonome|Préparer un échauffement continu, progressif et spécifique. Adapter aux besoins individuels.|move","Poules CCF|Poules homogènes de 3 à 6, rencontres aller-retour à 11 points selon le temps disponible.|return","Coaching et bilan|Pause d’une minute au premier joueur à 5, changement de côté. Analyser les résultats et argumenter son positionnement.|observe"],"Quel échauffement vais-je réaliser ? Quel rôle AFL3 et quelle répartition 2/6, 4/4 ou 6/2 ai-je choisis ? Pourquoi ?","Quels degrés techniques et tactiques puis-je justifier ? Quels résultats le montrent ? Quels sont mes derniers axes de progrès ?"]];
 const $=id=>document.getElementById(id), E=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const key="sandbox15";let db={classes:[],active:"",records:{},matches:[],notes:{}};let store=null,writeQueue=Promise.resolve();
-const roles27=new URLSearchParams(location.search).has('roles');const pools21=roles27||new URLSearchParams(location.search).has("poules");const full20=pools21||new URLSearchParams(location.search).get("classe")==="28";const fieldsMode=new URLSearchParams(location.search).has("terrains");const large17=full20||new URLSearchParams(location.search).get("rotations")==="28";const rotationMode=full20||new URLSearchParams(location.search).has("rotations");const exampleMode=new URLSearchParams(location.search).get("exemple")==="1";function openStore(){return new Promise((resolve,reject)=>{const r=indexedDB.open(roles27?"roles27":pools21?"poules21":full20?"classe-complete-20":fieldsMode?"terrains18":large17?"demo28-17":rotationMode?"rotations16":exampleMode?"badminton-fiches-demo-1":"badminton-sandbox-v15",1);r.onupgradeneeded=()=>r.result.createObjectStore("data");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Stockage bloqué"));})}
+const bac28=new URLSearchParams(location.search).has('bac');const roles27=new URLSearchParams(location.search).has('roles');const pools21=bac28||roles27||new URLSearchParams(location.search).has("poules");const full20=pools21||new URLSearchParams(location.search).get("classe")==="28";const fieldsMode=new URLSearchParams(location.search).has("terrains");const large17=full20||new URLSearchParams(location.search).get("rotations")==="28";const rotationMode=full20||new URLSearchParams(location.search).has("rotations");const exampleMode=new URLSearchParams(location.search).get("exemple")==="1";function openStore(){return new Promise((resolve,reject)=>{const r=indexedDB.open(bac28?"bac28":roles27?"roles27":pools21?"poules21":full20?"classe-complete-20":fieldsMode?"terrains18":large17?"demo28-17":rotationMode?"rotations16":exampleMode?"badminton-fiches-demo-1":"badminton-sandbox-v15",1);r.onupgradeneeded=()=>r.result.createObjectStore("data");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Stockage bloqué"));})}
 function readStore(){return new Promise((resolve,reject)=>{const r=store.transaction("data","readonly").objectStore("data").get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
 function writeStore(snapshot){return new Promise((resolve,reject)=>{const tx=store.transaction("data","readwrite");tx.oncomplete=()=>resolve(true);tx.onabort=tx.onerror=()=>reject(tx.error||Error("Transaction interrompue"));tx.objectStore("data").put(snapshot,key)})}
-async function initialize(){try{store=await openStore();const existing=await readStore();if(existing)db=existing;else{db=demo();await writeStore(db)}restoreSession();if(rotationMode)gymMode="matches";const testView=location.hash==="#test";if(testView||location.hash==="#espace-eleve"){page="Fiches élèves";history.replaceState(null,"",location.pathname+location.search)}saveState="ready";render();if(testView){$("testSupport").open=true;$("test-results")?.scrollIntoView()}}catch(e){$("app").textContent="Stockage local indisponible : "+(e.message||e.name)+". Ne supprimez pas les données Safari. Fermez puis rouvrez la page."}}
+async function initialize(){try{store=await openStore();const existing=await readStore();if(existing)db=existing;else{db=demo();await writeStore(db)}restoreSession();if(rotationMode)gymMode="matches";if(bac28){page="Évaluation BAC";bacView="groups"}const testView=location.hash==="#test";if(testView||location.hash==="#espace-eleve"){page="Fiches élèves";history.replaceState(null,"",location.pathname+location.search)}saveState="ready";render();if(testView){$("testSupport").open=true;$("test-results")?.scrollIntoView()}}catch(e){$("app").textContent="Stockage local indisponible : "+(e.message||e.name)+". Ne supprimez pas les données Safari. Fermez puis rouvrez la page."}}
 let page="Suivi",s=0,student="",pool="1",mode="CCF";let meetView="levels";
 function save(){const seq=++saveSequence;saveState="saving";paintSave();const snapshot=JSON.parse(JSON.stringify(db));const task=writeQueue.then(()=>writeStore(snapshot));writeQueue=task.catch(()=>{});return task.then(v=>{if(seq===saveSequence){saveState="saved";paintSave()}return v}).catch(e=>{if(seq===saveSequence){saveState="error";paintSave()}alert("Échec IndexedDB : "+(e.name||"")+" "+(e.message||"")+". Exportez vos données.");return false})}
 function cls(){return db.classes.find(c=>c.id===db.active)}function students(){return cls()?.students||[]}function sid(){return student||students()[0]?.id||""}function rec(id=sid(),n=s){return db.records[id]?.[n]||{}}function put(id,n,k,v){if(!id)return;db.records[id]??={};db.records[id][n]??={};db.records[id][n][k]=v;save()}function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random()}
@@ -273,7 +273,7 @@ async function reset15(){if(!confirm("Réinitialiser uniquement la classe fictiv
  if(await save())location.reload();else db=old}
 window.addEventListener("beforeunload",e=>{if(saveState==="saving"){e.preventDefault();e.returnValue=""}});
 function filledDemo(){
- const data=emptyDemo(),p=data.classes[0].students;
+ const data=bac28?rotationDemo():emptyDemo(),p=data.classes[0].students;
  data.classes[0].name='Terminale · Fiches simulées';
  data.tournaments=[];data.records={};
  const ideas=[
@@ -282,11 +282,21 @@ function filledDemo(){
  ['Amorti','Je varie les longueurs après deux dégagés.','Après un dégagé, essaie un amorti.'],
  ['Replacement','Je me replace trop tard après une attaque.','Reviens au centre dès la frappe.']];
  const order=[[2,0,4,7,3,1,6,5],[0,2,3,4,1,5,7,6],[1,3,0,2,5,6,4,7],[0,1,2,3,4,5,6,7]];
+ if(bac28){
+ const c=data.classes[0];c.name='Terminale · Simulation BAC';c.fields={0:{},1:{}};c.activeSession=5;
+ p.forEach((a,i)=>{
+ a.presentSessions=Array(6).fill(true);
+ for(let j=0;j<2;j++)c.fields[j][a.id]=Math.floor((j?i:i^1)*10/28)+1;
+ const role=i%2?'coach':'arb';
+ data.records[a.id]={0:{tech:1+i%3,tact:2,train:2},1:{tech:2,tact:2,train:2},6:{role,split:[6,2,4][i%3]}};
+ });
+ order[0]=p.map((a,i)=>i)
+ }
  for(const [j,ids] of order.entries()){
  const session=j+3,date=['2026-11-16','2026-11-23','2026-11-30','2026-12-07'][j]+'T10:00:00Z';
  const t={id:'essai'+session,c:'demo',session:session-1,title:'Rencontres S'+session,players:p.map(a=>a.id),groups:[],legs:1,target:11,gap:false,levelBased:true,matches:[]};
  const h=data.levels.demo[session-1]={assign:{},validated:true,source:'Classement simulé'};
- for(let g=0;g<2;g++){
+ for(let g=0;g<ids.length/4;g++){
  const team=ids.slice(g*4,g*4+4).map(i=>p[i]);t.groups.push(team.map(a=>a.id));
  const scores=(a,b)=>{const low=3+(Math.min(a,b)*3+Math.max(a,b)+j+g)%7;return a<b?[11,low]:[low,11]};
  team.forEach((a,i)=>{
@@ -295,17 +305,23 @@ function filledDemo(){
  const n=p.indexOf(a),[skill,analysis,advice]=ideas[(n+j)%4];
  const add=(kind,details)=>{const d=cleanStudentDoc({schema:'vauban-badminton-afl3-v1',id:a.id+'-'+session+kind,code:studentCode(a),name:a.name,session,kind,data:details,created:date});d.received=date;d.validated=true;(a.aflDocs??=[]).push(d)};
  add('matches',{tournament:t.id,pool:g+1,size:4,legs:1,target:11,gap:false,analysis,rows:team.flatMap((z,b)=>i===b?[]:[{opponent:z.name,scores:scores(i,b)}])});
- const u=(i+1)%4,v=(i+2)%4,[sa,sb]=scores(u,v),arb=(n+j)%2===1;
+ const u=(i+1)%4,v=(i+2)%4,[sa,sb]=scores(u,v),arb=bac28?n%2===0:(n+j)%2===1;
  if(arb)add('arb',{a:team[u].name,b:team[v].name,leg:'Aller',sa,sb,target:11,note:'Score annoncé avant chaque remise en jeu.'});
  else add('coach',{partner:team[u].name,opponent:team[v].name,before:'Je regarde les trajectoires.',strength:skill,weakness:'Retour tardif au centre',advice,after:'Replacement plus rapide',effect:'Moins de retards sur le volant.'});
- if(session===6&&n!==7)add('choice',{role:n%2?'Coach':'Arbitre',split:['6 / 2','2 / 6','4 / 4'][n%3],reason:'Je choisis le rôle travaillé pendant le cycle.'});
+ if(session===6&&(bac28||n!==7))add('choice',{role:n%2?'Coach':'Arbitre',split:['6 / 2','2 / 6','4 / 4'][n%3],reason:'Je choisis le rôle travaillé pendant le cycle.'});
  (data.records[a.id]??={})[session-1]={updated:date,tech:g?2:3,tact:i<2?3:2,train:j<2?2:3,[arb?'arb':'coach']:j===3?4:3,note:advice,success:skill}
- })}data.tournaments.push(t)
+ })}
+ if(bac28){
+ t.config17=data.classes[0].config17;schedule17(t);t.closed=j<3;
+ if(j<3){const next=ids.slice();for(let i=4;i<28;i+=4)[next[i-1],next[i]]=[ids[i],ids[i-1]];
+ order[j+1]=next.flatMap((_,i)=>i%4?[]:[next[i+1],next[i],next[i+3],next[i+2]])}
+ }
+ data.tournaments.push(t)
  }
  return data
 }
 
-function demo(){return pools21?demo21():rotationMode?rotationDemo():exampleMode?filledDemo():emptyDemo()}
+function demo(){return bac28?filledDemo():pools21?demo21():rotationMode?rotationDemo():exampleMode?filledDemo():emptyDemo()}
 function emptyDemo(){
  const pupils=['Alice Roy','Noé Vidal','Jade Petit','Yanis Lopez','Anna Meyer','Lou Robert','Hugo Martin','Lina Blanc'].map((name,i)=>({name,id:'DEMO2027000'+i,pool:''}));
  const ids=pupils.map(a=>a.id),groups=[ids.slice(0,4),ids.slice(4)];
@@ -823,13 +839,20 @@ async function apply25(i,v){
  if(!await save()){db=prev;render();return}
  edit25=!start;open25=null;render()
 }
+async function simulate28(){
+ if(!bac28||db.active!=='demo'||!confirm('Compléter les matchs BAC vides avec des scores fictifs ? Les scores saisis restent inchangés.'))return;
+ const games=data25().ms.filter(m=>m.sa==null&&m.sb==null);
+ games.forEach((m,i)=>{const hi=ccfTarget(m.p),lo=hi-2-i%5;[m.sa,m.sb]=i%3?[hi,lo]:[lo,hi]});
+ if(!await save())games.forEach(m=>m.sa=m.sb=null);
+ render()
+}
 function bacGroups(){
  if(!cls())return 'Choisissez une classe.';
  const {players,ids,keys,groups,ms,source,ok}=data25(),locked=p=>ms.some(m=>m.p===p);
  const choices=[...new Set([...keys.filter(Boolean),...Array.from({length:Math.max(1,Math.floor(players.length/3))},(_,i)=>String(i+1))])].sort((a,b)=>a-b);
  const pending=keys.some(k=>!locked(k));
  if(open25&&locked(open25)&&page==='Rencontres'){pool=open25;mode='CCF';return detail25()}
- return bacHeader()+`<div class="hero22"><div><strong>${keys.filter(Boolean).length} poules · ${players.length} élèves</strong><br>${E(source)}</div><div class="row">
+ return bacHeader()+(bac28&&db.active==='demo'?`<div class="row"><b>Simulation · S1 à S6 · 28 choix AFL3</b>${ms.length?btn('Simuler les scores manquants','simulate28()'):''}<button class="secondary" onclick="reset15()">Recommencer la simulation</button></div>`:'')+`<div class="hero22"><div><strong>${keys.filter(Boolean).length} poules · ${players.length} élèves</strong><br>${E(source)}</div><div class="row">
  ${pending?btn(edit25?'Terminer les ajustements':'Ajuster les poules','edit25=!edit25;render()'):''}
  ${pending&&ok?'<button style="background:#dafa88;color:#123b32;font-weight:bold" onclick="apply25(-1)">Lancer l’évaluation →</button>':''}</div></div>
  ${!ok?'<p>Utilisez « Ajuster les poules » pour répartir tous les élèves par groupes de 3 à 6.</p>':pending?'':'<p>Touchez une poule pour saisir les scores.</p>'}
@@ -841,7 +864,7 @@ function bacGroups(){
  ${games.length?`<button onclick="open25=data25().keys[${k}];page='Rencontres';meetView='ccf';render();scrollTo(0,0)">${done}/${games.length} matchs →</button>`:''}</div>`
  }).join('')}</div><details><summary>Situations particulières CCF</summary>${bacDispPanel()}</details>`
 }
-function detail25(){let h=btn("← Toutes les poules BAC","goMain(\'Évaluation BAC\')");const group=eligible(6).filter(a=>a.pool===pool);h+='<article><h3>Poule '+E(pool)+' — '+group.length+' joueurs</h3>';if(group.length>=3&&group.length<=6){h+='<label>Points par rencontre CCF<select onchange="setCCFTarget(pool,this.value)">'+options([7,11,15,21].map(v=>[v,v]),ccfTarget(pool))+'</select></label><label>Fin du match CCF<select onchange="setCCFGap(pool,this.value)">'+options([[0,"Points secs"],[1,"Deux points d’écart"]],ccfGap(pool)?1:0)+'</select></label>';const ms=db.matches.filter(m=>m.c===db.active&&m.p===pool&&m.mode===mode);h+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:16px">${[1,2].map(n=>`<section><h3>${n===1?'Aller':'Retour'}</h3>${ms.filter(m=>m.leg===n).map(m=>`<div style="display:grid;grid-template-columns:1fr 96px 1fr;align-items:center;text-align:center;gap:4px;padding:10px 0;border-top:1px solid #dae6df"><b>${E(name(m.a))}</b><button style="min-height:46px;font-weight:bold" class="${scorePair(m.sa,m.sb,ccfTarget(pool),ccfGap(pool))?'green21':''}" onclick="openScore('${m.id}',true)">${m.sa==null&&m.sb==null?'Saisir':E(m.sa??'—')+' – '+E(m.sb??'—')}</button><b>${E(name(m.b))}</b></div>`).join('')}</section>`).join('')}</div>`}else h+='<p>Constituez une poule de 3 à 6 joueurs.</p>';h+='</article>';return h}
+function detail25(){let h=btn("← Toutes les poules BAC","goMain(\'Évaluation BAC\')");const group=eligible(6).filter(a=>a.pool===pool);h+='<article><h3>Poule '+E(pool)+' — '+group.length+' joueurs</h3>';if(group.length>=3&&group.length<=6){h+='<label>Points par rencontre CCF<select onchange="setCCFTarget(pool,this.value)">'+options([7,11,15,21].map(v=>[v,v]),ccfTarget(pool))+'</select></label><label>Fin du match CCF<select onchange="setCCFGap(pool,this.value)">'+options([[0,"Points secs"],[1,"Deux points d’écart"]],ccfGap(pool)?1:0)+'</select></label>';const ms=db.matches.filter(m=>m.c===db.active&&m.p===pool&&m.mode===mode);const ids=group.map(a=>a.id),roles=rotationPlan({session:6,players:ids,groups:[ids],matches:ms.map(m=>({...m,g:0}))});h+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:16px">${[1,2].map(n=>`<section><h3>${n===1?'Aller':'Retour'}</h3>${ms.filter(m=>m.leg===n).map(m=>`<div style="display:grid;grid-template-columns:1fr 96px 1fr;align-items:center;text-align:center;gap:4px;padding:10px 0;border-top:1px solid #dae6df"><b>${E(name(m.a))}</b><button style="min-height:46px;font-weight:bold" class="${scorePair(m.sa,m.sb,ccfTarget(pool),ccfGap(pool))?'green21':''}" onclick="openScore('${m.id}',true)">${m.sa==null&&m.sb==null?'Saisir':E(m.sa??'—')+' – '+E(m.sb??'—')}</button><b>${E(name(m.b))}</b><small style="grid-column:1/-1;color:#405f56">${E(roleText(roles[m.id]))}</small></div>`).join('')}</section>`).join('')}</div>`}else h+='<p>Constituez une poule de 3 à 6 joueurs.</p>';h+='</article>';return h}
 
 
 
