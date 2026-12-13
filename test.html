@@ -369,6 +369,10 @@ async function assign18(n){
  const old=c.fields;c.fields={...old,[j]:a};fieldSet.clear();draw18=[];render();
  if(!await save()){c.fields=old;render()}
 }
+async function return19(i){
+ const c=cls(),j=s,old=c.fields,a={...fields18()};delete a[students()[i].id];c.fields={...old,[j]:a};draw18=[];render();
+ if(!await save()){c.fields=old;render()}
+}
 function boards18(){
  const key=cls().id+'-'+s;if(fieldKey!==key){fieldSet.clear();fieldKey=key;draw18=[]}
  const a=fields18(),list=eligible(),missing=list.filter(z=>!a[z.id]).length;
@@ -377,9 +381,13 @@ function boards18(){
  ${rotationMode&&db.active==="demo"?btn('Simuler la répartition','assign18(-1)'):''}
  ${s&&cls().fields?.[0]?btn('Reprendre S1','assign18(-2)'):''}
  <button class="secondary" onclick="$('setup17').scrollIntoView()">Voir les poules ↓</button></div>
- <p>Touchez les élèves, puis leur terrain. T1 est le plus élevé. Pour changer de terrain, sélectionnez à nouveau les élèves concernés.</p>
- <div class="bar18"><b id="num18">${fieldSet.size} sélectionné(s)</b> ${Array.from({length:count},(_,i)=>`<button onclick="assign18(${i+1})">T${i+1} <small>· ${list.filter(z=>a[z.id]===i+1).length}</small></button>`).join('')}<button class="secondary" onclick="assign18(0)">Retirer</button></div>
- <div class="tiles18">${students().map((z,i)=>dispensed(z.id,s)?'':`<button class="secondary ${a[z.id]?'set18':''} ${fieldSet.has(z.id)?'chosen18':''}" onclick="toggle18(${i},this)">${portrait(z)||'<b>'+E(z.name.split(' ').map(w=>w[0]).join(''))+'</b>'}<span>${E(z.name)}</span><strong>${a[z.id]?'T'+a[z.id]:'À placer'}</strong></button>`).join('')}</div></article>`
+ <p>Touchez les élèves, puis leur terrain. T1 est le plus élevé. Seuls les élèves à placer restent affichés.</p>
+ <div class="bar18"><b id="num18">${fieldSet.size} sélectionné(s)</b> ${Array.from({length:count},(_,i)=>`<button onclick="assign18(${i+1})">T${i+1} <small>· ${list.filter(z=>a[z.id]===i+1).length}</small></button>`).join('')}</div>
+ <div class="tiles18">${students().map((z,i)=>dispensed(z.id,s)||a[z.id]?'':`<button class="secondary ${a[z.id]?'set18':''} ${fieldSet.has(z.id)?'chosen18':''}" onclick="toggle18(${i},this)">${portrait(z)||'<b>'+E(z.name.split(' ').map(w=>w[0]).join(''))+'</b>'}<span>${E(z.name)}</span><strong>${a[z.id]?'T'+a[z.id]:'À placer'}</strong></button>`).join('')}</div>
+ ${!missing&&list.length?'<p class="lead14" style="padding:12px">✓ Tous les élèves présents sont placés.</p>':''}
+ ${missing<list.length?`<details style="margin-top:14px"><summary>Voir ou corriger les terrains · ${list.length-missing} élèves placés</summary>
+ <p>Touchez un nom pour le remettre dans la liste des élèves à placer.</p>
+ ${Array.from({length:count},(_,k)=>{const group=list.filter(z=>a[z.id]===k+1);return group.length?`<div class="row" style="margin:8px 0"><b>T${k+1}</b>${group.map(z=>`<button class="secondary" onclick="return19(${students().indexOf(z)})">↩ ${E(z.name)}</button>`).join('')}</div>`:''}).join('')}</details>`:''}</article>`
 }
 function diagnosticOrder(){
  const ids=eligible().map(a=>a.id),d=cls().diagnostics||{};
