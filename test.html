@@ -590,9 +590,17 @@ async function format22(n){
  t.matches=n===1?first:first.concat(first.map(m=>({id:uid(),a:m.b,b:m.a,g:m.g,leg:2,sa:null,sb:null})));
  schedule17(t);if(!await save())Object.assign(t,prev);render()
 }
+async function gap23(value){
+ const t=activeTournament();
+ if(!t||t.closed||!!t.gap===value)return;
+ const conflicts=t.matches.filter(m=>m.sa!=null&&m.sb!=null&&!scorePair(m.sa,m.sb,t.target,value));
+ if(conflicts.length)return alert("Changement impossible pour cette rotation. Score incompatible avec la règle choisie en poule "+(conflicts[0].g+1)+" ("+conflicts[0].sa+" – "+conflicts[0].sb+"). Les résultats sont conservés. Vous pourrez changer la règle à la prochaine rotation.");
+ const prev={...t};t.gap=value;t.config17={...t.config17,gap:value};
+ if(!await save())Object.assign(t,prev);render()
+}
 function switch22(t,archive){
  const locked=archive||t.matches.some(m=>m.leg===2&&(m.sa!=null||m.sb!=null));
- return `<div class="fmt22"><b>Format des poules</b>${[1,2].map(n=>`<button aria-pressed="${n===t.legs}" onclick="format22(${n})" ${locked?'disabled':''}>${n===1?'Aller simple':'Aller-retour'}</button>`).join('')}<small>${locked?'Format verrouillé':t.matches.length+' matchs au total'}</small></div>`
+ return `<div class="fmt22"><b>Format des poules</b>${[1,2].map(n=>`<button aria-pressed="${n===t.legs}" onclick="format22(${n})" ${locked?'disabled':''}>${n===1?'Aller simple':'Aller-retour'}</button>`).join('')}<small>${locked?'Format verrouillé':t.matches.length+' matchs au total'}</small><div class="row" style="margin-left:auto"><b>Fin de match</b>${[false,true].map(v=>`<button aria-pressed="${!!t.gap===v}" onclick="gap23(${v})" ${archive?'disabled':''}>${v?'2 points d’écart':'Points secs'}</button>`).join('')}</div></div>`
 }
 function cards21(t,archive,plan,head,rounds){
  const ok=m=>scorePair(m.sa,m.sb,t.target,t.gap),r=ranking(t);
@@ -826,7 +834,7 @@ function courtOverview(cur){const nums=[...new Set(Object.values(cur.assign).fil
 function scoreQuick(t,m){const disabled=dispensed(m.a,t.session)||dispensed(m.b,t.session);if(disabled)return '<span class="muted">Neutralisé</span>';return '<button class="secondary" onclick="openScore(\''+m.id+'\')">'+E(m.sa??"—")+' : '+E(m.sb??"—")+' · Saisir</button>'}
 let scoreDraft=null;
 function openScore(id){const t=activeTournament(),m=t?.matches.find(x=>x.id===id);if(!m||dispensed(m.a,t.session)||dispensed(m.b,t.session))return;scoreDraft={tid:t.id,id,sa:m.sa??0,sb:m.sb??0};let d=document.createElement("dialog");d.id="score-dialog";document.body.append(d);d.addEventListener("close",()=>d.remove());drawScore();d.showModal()}
-function drawScore(){const t=activeTournament(),m=t?.matches.find(x=>x.id===scoreDraft?.id),d=$("score-dialog");if(!m||!d)return;d.innerHTML='<h2>Score · '+t.target+' points</h2><div class="score-pair">'+["sa","sb"].map((k,i)=>'<section><b>'+E(name(i?m.b:m.a))+'</b><div class="score">'+scoreDraft[k]+'</div><div class="row"><button class="secondary" onclick="stepScore(\''+k+'\',-1)">−</button><button onclick="stepScore(\''+k+'\',1)">+</button></div><div class="row">'+Array.from({length:Math.max(t.target+1,t.gap?Math.max(scoreDraft.sa,scoreDraft.sb)+2:0)},(_,n)=>'<button class="secondary score-number" onclick="pickScore(\''+k+'\','+n+')">'+n+'</button>').join("")+'</div></section>').join("")+'</div><div class="row">'+btn("Annuler","$(\'score-dialog\').close()")+btn("Enregistrer le résultat","commitScore()")+'</div>'}
+function drawScore(){const t=activeTournament(),m=t?.matches.find(x=>x.id===scoreDraft?.id),d=$("score-dialog");if(!m||!d)return;d.innerHTML='<h2>Score · '+t.target+' points '+(t.gap?'· 2 points d’écart':'secs')+'</h2><div class="score-pair">'+["sa","sb"].map((k,i)=>'<section><b>'+E(name(i?m.b:m.a))+'</b><div class="score">'+scoreDraft[k]+'</div><div class="row"><button class="secondary" onclick="stepScore(\''+k+'\',-1)">−</button><button onclick="stepScore(\''+k+'\',1)">+</button></div><div class="row">'+Array.from({length:Math.max(t.target+1,t.gap?Math.max(scoreDraft.sa,scoreDraft.sb)+2:0)},(_,n)=>'<button class="secondary score-number" onclick="pickScore(\''+k+'\','+n+')">'+n+'</button>').join("")+'</div></section>').join("")+'</div><div class="row">'+btn("Annuler","$(\'score-dialog\').close()")+btn("Enregistrer le résultat","commitScore()")+'</div>'}
 function pickScore(k,n){scoreDraft[k]=n;drawScore()}
 function stepScore(k,n){const t=activeTournament();pickScore(k,Math.max(0,Math.min(t.gap?Number.MAX_SAFE_INTEGER:t.target,scoreDraft[k]+n)))}
 async function commitScore(){const t=activeTournament(),m=t?.matches.find(x=>x.id===scoreDraft?.id);if(!m||t.id!==scoreDraft.tid||dispensed(m.a,t.session)||dispensed(m.b,t.session))return;if(!scorePair(scoreDraft.sa,scoreDraft.sb,t.target,t.gap===true))return alert("Un joueur doit atteindre "+t.target+" points, selon la règle de fin du match.");const old=[m.sa,m.sb];delete t.tieOrder;m.sa=scoreDraft.sa;m.sb=scoreDraft.sb;if(!await save()){[m.sa,m.sb]=old;return}$("score-dialog").close();render()}
