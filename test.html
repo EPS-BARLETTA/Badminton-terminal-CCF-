@@ -530,7 +530,7 @@ async function launch16(j,rotate=false){
  const present=eligible(j).map(a=>a.id);
  if(!groups.length||groups.some(g=>g.length<3||g.length>6))return alert("Prévoyez entre 3 et 6 joueurs par poule.");
  if(groups.flat().length!==present.length||!present.every(id=>groups.flat().includes(id)))return alert("L’effectif a changé. Vérifiez l’appel et le classement avant de lancer.");
- if(!confirm('S'+(j+1)+' · Créer ces matchs ?\n'+groups.map((g,i)=>'P'+(i+1)+' · '+g.map(name).join(', ')).join('\n')))return;
+ if(!confirm((rotate?(j===s?'Continuer la séance S'+(s+1)+' avec une nouvelle rotation':'Terminer S'+(s+1)+' et préparer la séance S'+(j+1)):'S'+(j+1))+' · Créer ces matchs ?\n'+groups.map((g,i)=>'P'+(i+1)+' · '+g.map(name).join(', ')).join('\n')))return;
  const old=structuredClone(db),assign={},n=tournaments().filter(x=>x.session===j).length+1;
  const round={id:uid(),title:'Rotation '+n+' · S'+(j+1),c:db.active,session:j,target:config17.target,gap:config17.gap,legs:config17.legs,config17,players:groups.flat(),groups,matches:[],levelBased:true};
  groups.forEach((g,k)=>g.forEach((a,i)=>{assign[a]=String(k+1);for(let leg=1;leg<=round.legs;leg++)for(const b of g.slice(i+1))round.matches.push({id:uid(),g:k,leg,a:leg===1?a:b,b:leg===1?b:a,sa:null,sb:null})}));
@@ -625,7 +625,11 @@ function cards21(t,archive,plan,head,rounds){
  <div><article><h3>Classement${g.finished?'':' provisoire'}</h3>${g.rows.map((v,i)=>`<div class="rank22"><b>${v.n?i+1:'–'}</b><strong>${E(name(v.id))}</strong><small>${v.w} V · ${v.n-v.w} D<br>Diff. ${v.diff}</small></div>`).join('')}${archive?'':btn('Importer les fiches',"goMain('Retours')")}</article></div></div>`
  }
  if(next21&&all&&!archive&&!plan.error){
- return `<button class="secondary" onclick="nextView21(false)">← Toutes les poules</button><h2>Rotation suivante</h2><article><h3>Montées et descentes proposées</h3>${plan.moves.map(x=>'<p>'+E(x)+'</p>').join('')||'Poule unique'}<details><summary>Adapter le format et les terrains</summary>${configure17(t)}</details><div class="row">${btn('Rejouer en S'+(s+1),'launch16('+s+',true)')}${s<5?btn('Préparer S'+(s+2),'launch16('+(s+1)+',true)'):btn('Préparer le BAC',"goMain('Évaluation BAC')")}</div></article>`
+ return `<button class="secondary" onclick="nextView21(false)">← Toutes les poules</button><h2>Rotation suivante</h2><article><h3>Montées et descentes proposées</h3>${plan.moves.map(x=>'<p>'+E(x)+'</p>').join('')||'Poule unique'}<details><summary>Adapter le format et les terrains</summary>${configure17(t)}</details><div style="border-top:1px solid #d5e0dc;margin-top:16px"><h3>Quand jouerez-vous avec les nouvelles poules ?</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px">
+<button style="padding:16px;text-align:left" onclick="launch16(${s},true)"><strong style="font-size:18px">Continuer cette séance · S${s+1}</strong><br>Lancer la rotation ${rounds.length+1} maintenant</button>
+${s<5?`<button class="secondary" style="padding:16px;text-align:left;border:1px solid #579589" onclick="launch16(${s+1},true)"><strong style="font-size:18px">Préparer la séance suivante · S${s+2}</strong><br>Terminer S${s+1} et créer les matchs de S${s+2}</button>`:btn('Préparer le BAC',"goMain('Évaluation BAC')")}
+</div><p>Les résultats de la rotation terminée restent dans l’historique.</p></div></article>`
  }
  return head+`<article><div class="row"><h3>${count} / ${groups.length} poules terminées</h3><select onchange="tournamentId=this.value;view21(-1)">${options(rounds.map(x=>[x.id,x.title]),t.id)}</select>
  ${archive?'Historique':all?(plan.error?E(plan.error)+(plan.tie?btn("Départager","tie16()"):""):btn("Rotation suivante →","nextView21(true)")):btn("Importer les fiches","goMain('Retours')")}</div>
