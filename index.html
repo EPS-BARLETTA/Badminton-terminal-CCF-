@@ -1045,6 +1045,126 @@ function allQRScreen(){if(!students().length)return alert("Sélectionnez une cla
 function printQRScreen(){if(!students().length)return alert("Sélectionnez une classe.");const el=qrDialog("QR personnels · Impression","Imprimez ou enregistrez en PDF depuis le menu d’impression. Distribuez individuellement les codes.");const d=el.closest("dialog");d.classList.add("qr-print-dialog");const b=document.createElement("button");b.textContent="Imprimer / PDF";b.onclick=()=>window.print();el.before(b);el.classList.add("qr-print-grid");el.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px";for(const a of students().slice().sort((a,b)=>a.name.localeCompare(b.name,"fr"))){const card=document.createElement("div");card.style.cssText="background:white;border:1px solid #bbb;padding:8px;text-align:center;break-inside:avoid";const h=document.createElement("strong");h.textContent=a.name;const qr=document.createElement("div");qr.style.cssText="max-width:150px;margin:auto";const code=document.createElement("small");code.textContent=studentCode(a);card.append(h,qr,code);el.append(card);paintQR(qr,personalQR(a,cls().name))}}
 
 var epsRoster;
+function adjustPools(day,roster){
+ const group=cls(),h=levelHistory(),rounds=tournaments().filter(t=>t.session===day),t=rounds.at(-1);
+ const scored=()=>t?.matches.some(m=>m.sa!=null||m.sb!=null);
+ const locked=()=>scored()||t?.closed||tournaments().some(x=>x.session>day)||db.matches.some(m=>m.c===db.active&&m.mode==='CCF');
+ const active=students().filter(a=>roster.has(a.id)&&!dispensed(a.id,day));
+ const available=a=>active.includes(a);
+ const saved=group.poolBackups?.[day],current=h[day]?.assign||{};
+ const previous=a=>{
+  for(let i=day-1;i>=0;i--)if(h[i]?.validated&&Number(h[i].assign?.[a.id])>0)return Number(h[i].assign[a.id]);
+  return 0
+ };
+ const ref=a=>Number(current[a.id])||Number(previous(a));
+ const order=students().slice().sort((a,b)=>(ref(a)||999)-(ref(b)||999));
+ const assignments=new Map(order.map(a=>[a.id,ref(a)]));
+ const tests=structuredClone(group.poolTests?.[day]||{});
+ const min=Math.max(1,Math.ceil(active.length/6)),max=Math.floor(active.length/3);
+ let count=Math.max(min,Math.min(max,t?.groups.length||Math.round(active.length/4)));
+ let courts=Math.max(1,Number(t?.config17?.courts||group.config17?.courts||count));
+ const dlg=document.createElement('dialog');
+ dlg.style='width:min(920px,96vw);max-width:96vw;max-height:92dvh;border:0;border-radius:18px;padding:0;color:#153a39;background:#f4f8f7';
+ document.body.append(dlg);dlg.onclose=()=>dlg.remove();
+ dlg.innerHTML='<style>.poolEdit{padding:16px}.poolEdit .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px;border-bottom:1px solid #dfeae7}.poolEdit .line b{flex:1;min-width:110px}.poolEdit select,.poolEdit input{width:auto;max-width:100%;margin:0;min-height:40px}.poolEdit button{min-height:42px;margin:0}.poolEdit .away{background:#e6eaed;color:#525d66}.poolEdit footer{position:sticky;bottom:0;background:white;padding:10px;display:flex;gap:8px;flex-wrap:wrap}.poolEdit output{display:block;color:#92400e}.poolEdit .test{padding:10px;background:#e1f3ea}</style><div class="poolEdit"><h2>Poules · S'+(day+1)+'</h2><p></p><div class="line"><label>Poules <select></select></label><label>Terrains <input type="number" min="1" max="40"></label><button>Rééquilibrer les poules</button></div><div class="list"></div><footer><div style="width:100%"><strong></strong><output role="status"></output></div><button>Valider les poules</button><button class="secondary">Annuler</button><button class="secondary">Restaurer la préparation initiale</button></footer></div>';
+ const [balance,apply,cancel,reset]=dlg.querySelectorAll('button'),size=dlg.querySelector('select'),terrain=dlg.querySelector('input'),list=dlg.querySelector('.list'),msg=dlg.querySelector('output');
+ const readOnly=locked()||active.length<3;
+ dlg.querySelector('p').textContent=locked()?'Rotation protégée. Les matchs et les classements restent inchangés.':active.length<3?'Il faut au moins trois participants.':'Vérifie les groupes avant de valider. Les élèves grisés gardent un niveau de référence et ne jouent pas. Les tests ne comptent pas dans les matchs.';
+ for(let i=min;i<=max;i++)size.add(new Option(i,i,false,i===count));
+ terrain.value=courts;
+ for(const el of [balance,apply,size,terrain])el.disabled=!!readOnly;
+ reset.hidden=!saved||!!readOnly||saved.rotation!==rounds.length;
+ if(saved?.round){
+  const original=document.createElement('details');
+  original.innerHTML='<summary style="cursor:pointer;padding:12px">Voir la préparation initiale</summary>';
+  saved.round.groups.forEach((g,i)=>{const row=document.createElement('p');row.textContent='P'+(i+1)+' · '+g.map(name).join(', ');original.append(row)});
+  list.before(original)
+ }
+ cancel.onclick=()=>dlg.close();
+ const sizes=()=>Array.from({length:count},(_,i)=>active.filter(a=>assignments.get(a.id)===i+1).length);
+ function status(){
+  const n=sizes(),left=active.length-n.reduce((a,b)=>a+b,0);
+  dlg.querySelector('footer strong').textContent=active.length+' joueurs · '+n.map((v,i)=>'P'+(i+1)+' ('+v+')').join(' · ');
+  msg.textContent=readOnly?'':left?left+' à positionner.':n.some(v=>v<3||v>6)?'Prévois 3 à 6 joueurs par poule.':'';
+ }
+ function draw(){
+  list.replaceChildren();
+  for(const a of order.slice().sort((a,b)=>Number(available(b))-Number(available(a))||assignments.get(a.id)-assignments.get(b.id))){
+   const line=document.createElement('div');line.className='line'+(available(a)?'':' away');
+   const label=document.createElement('b'),select=document.createElement('select');
+   label.textContent=a.name+(available(a)?'':attendance(a,day)==='ABS'?' · Absent':' · Dispensé');
+   const hint=document.createElement('small');hint.textContent=ref(a)?'Référence P'+ref(a):'Non classé';
+   select.add(new Option('À placer','0'));
+   for(let i=1;i<=Math.max(count,assignments.get(a.id));i++)select.add(new Option('Poule '+i,i));
+   select.value=String(assignments.get(a.id));select.disabled=!!readOnly;select.setAttribute('aria-label','Positionner '+a.name);
+   select.onchange=()=>{assignments.set(a.id,+select.value);status()};
+   line.append(label,hint,select);list.append(line);
+   if(!available(a)||readOnly)continue;
+   const test=document.createElement('button');test.textContent=tests[a.id]?'Voir les tests':'Tester';test.className='secondary';line.append(test);
+   const area=document.createElement('div');area.className='test';area.hidden=true;list.append(area);
+   test.onclick=()=>{
+    area.hidden=!area.hidden;if(area.hidden)return;
+    area.replaceChildren();
+    const rows=[0,1].map(i=>{
+     const x=tests[a.id]?.games[i],opp=document.createElement('select');
+     opp.add(new Option('Adversaire '+(i+1),''));
+     for(const b of active)if(b!==a&&assignments.get(b.id))opp.add(new Option(b.name+' · P'+assignments.get(b.id),b.id));
+     opp.value=x?.id||'';
+     const inputs=['Pour','Contre'].map((k,j)=>{const el=document.createElement('input');el.type='number';el.min=0;el.max=99;el.placeholder=k;el.style.width='85px';el.value=x?.[j?'against':'for']??'';return el});
+     const row=document.createElement('div');row.className='line';row.append(opp,...inputs);area.append(row);return [opp,...inputs]
+    });
+    const check=document.createElement('button'),note=document.createElement('span');check.textContent='Proposer un niveau';area.append(check,note);
+    check.onclick=()=>{
+     const games=rows.map(([op,x,y])=>({id:op.value,pool:assignments.get(op.value),for:x.valueAsNumber,against:y.valueAsNumber}));
+     if(games.some(g=>!g.pool||g.pool>count||![g.for,g.against].every(v=>Number.isInteger(v)&&v>=0&&v<=99)||g.for===g.against)||games[0].id===games[1].id||count>1&&games[0].pool===games[1].pool){note.textContent=' Choisis deux adversaires de niveaux différents si possible et deux scores sans égalité.';return}
+     const wins=games.filter(g=>g.for>g.against).length;
+     const levels=games.map(g=>g.pool);
+     const proposed=wins===2?Math.min(...levels):wins===0?Math.max(...levels):Math.round((levels[0]+levels[1])/2);
+     tests[a.id]={games,proposed};assignments.set(a.id,proposed);select.value=String(proposed);note.textContent=' Proposition P'+proposed+' · modifiable avant validation';status()
+    }
+   }
+  }
+  status()
+ }
+ balance.onclick=()=>{
+  const ranked=order.filter(available).sort((a,b)=>(assignments.get(a.id)||999)-(assignments.get(b.id)||999));
+  if(ranked.some(a=>!assignments.get(a.id))){msg.textContent='Positionne les non-classés à la main ou avec Tester avant de répartir.';return}
+  let offset=0;split17(active.length,count).forEach((n,i)=>ranked.slice(offset,offset+=n).forEach(a=>assignments.set(a.id,i+1)));draw()
+ };
+ size.onchange=()=>{count=+size.value;draw()};
+ async function commit(restore){
+  if(locked()||cls()!==group||readOnly)return;
+  if(!restore&&(active.some(a=>!assignments.get(a.id)||assignments.get(a.id)>count)||sizes().some(v=>v<3||v>6)||!terrain.value||!terrain.checkValidity())){msg.textContent='Vérifie les terrains et répartis tous les joueurs en poules de 3 à 6.';return}
+  const index=t?db.tournaments.indexOf(t):-1;
+  if(t&&index<0)return;
+  const old=structuredClone(db);
+  group.poolBackups??={};group.poolTests??={};
+  if(restore){
+   if(!saved||saved.rotation!==rounds.length)return;
+   if(!confirm('Revenir à la préparation initiale de S'+(day+1)+' ?'))return;
+   if(saved.round)db.tournaments[index]=structuredClone(saved.round);else if(t)db.tournaments.splice(index,1);
+   if(saved.level)h[day]=structuredClone(saved.level);else delete h[day];
+   group.poolTests[day]=structuredClone(saved.tests);
+  }else{
+   group.poolBackups[day]??=structuredClone({rotation:rounds.length||1,round:t||null,level:h[day],tests:group.poolTests[day]||{}});
+   const groups=Array.from({length:count},(_,i)=>order.filter(a=>available(a)&&assignments.get(a.id)===i+1).map(a=>a.id));
+   const config17={target:11,legs:1,gap:false,minutes:60,match:5,pause:1,...(t?.config17||group.config17),count,courts:+terrain.value,size:Math.round(active.length/count)};
+   const round={id:uid(),title:t?.title||'Rotation 1 · S'+(day+1),session:day,c:db.active,config17,target:t?.target||config17.target,gap:t?.gap??config17.gap,legs:t?.legs||config17.legs,groups,players:groups.flat(),matches:[],levelBased:true};
+   groups.forEach((g,k)=>g.forEach((a,i)=>{for(let leg=1;leg<=round.legs;leg++)for(const b of g.slice(i+1))round.matches.push({id:uid(),g:k,leg,a:leg===1?a:b,b:leg===1?b:a,sa:null,sb:null})}));
+   schedule17(round);
+   if(t)db.tournaments[index]=round;else (db.tournaments??=[]).push(round);
+   const assign={};
+   for(const [id,v] of assignments)if(v){assign[id]=String(v);}
+   h[day]={assign,validated:true,source:'Poules du jour'};group.poolTests[day]=tests
+  }
+  apply.disabled=reset.disabled=true;
+  if(!await save()){db=old;dlg.close();alert('Échec de sauvegarde. Répartition précédente conservée.');return}
+  s=day;tournamentId=tournaments().filter(r=>r.session===day).at(-1)?.id||'';detail21=null;next21=false;gymMode='matches';dlg.close();render()
+ }
+ apply.onclick=()=>commit(false);reset.onclick=()=>commit(true);
+ draw();dlg.showModal()
+}
+
 async function carnetBad(){
  const origin='https://carnetepsconnect.vercel.app';
  const bar=document.createElement('div');
@@ -1115,10 +1235,9 @@ async function carnetBad(){
   });
   const rounds=tournaments().filter(t=>t.session===s);
   const last=rounds.at(-1);
-  if(last&&!group.epsDates.hasOwnProperty(ctx.date)&&(!last.players.every(id=>roster.has(id))||last.players.length!==roster.size)&&rounds.every(t=>!t.matches.some(m=>m.sa!=null||m.sb!=null))){
-   if(!confirm('Appel différent de la préparation S'+(s+1)+'. Refaire les poules avec les participants du jour ? Annuler conserve la préparation et quitte la séance.')){await call('close',{cancelled:true});return}
-   db.tournaments=db.tournaments.filter(t=>!rounds.includes(t));delete h[s]
-  }
+  const changed=last&&(!last.players.every(id=>roster.has(id))||last.players.length!==roster.size);
+  const edit=document.createElement('button');edit.className='secondary';
+  edit.textContent='Poules · Rééquilibrer';edit.onclick=()=>adjustPools(session,roster);bar.append(edit);
   if(s>0&&!h[s]&&h[s-1]?.validated){
    const plan=s>=2?poolPlan(s):null;
    const assign=plan?.assign||plan?.base||{...h[s-1].assign};
@@ -1128,7 +1247,7 @@ async function carnetBad(){
   tournamentId=tournaments().filter(t=>t.session===s).at(-1)?.id||'';
   group.epsDates[ctx.date]=s;
   if(h[s]?.assign&&!tournaments().some(t=>t.session===s)){
-   for(const id of Object.keys(h[s].assign))if(!roster.has(id))delete h[s].assign[id];
+
    if([...roster.keys()].some(id=>!h[s].assign[id]))h[s].validated=false;
   }
   student=roster.keys().next().value;
@@ -1136,6 +1255,7 @@ async function carnetBad(){
   render();
   msg.textContent='S'+(session+1)+' · '+ctx.date.split('-').reverse().join('/')+' · '+roster.size+' participants';
   send.disabled=false;
+  if(changed&&!last.closed&&!last.matches.some(m=>m.sa!=null||m.sb!=null)||!last&&s>0&&eligible(s).some(a=>!h[s]?.assign?.[a.id]))edit.click();
   send.onclick=async()=>{
    send.disabled=true;
    try{
@@ -1171,6 +1291,8 @@ async function carnetBad(){
       if(b.validated)parts.push('Note validée '+fmt(b.total)+'/20','AFL1 '+fmt(b.t+b.q)+'/12','AFL2 '+fmt(b.f)+'/'+b.a.split,'AFL3 '+fmt(b.z)+'/'+(8-b.a.split));
       else if(parts.length)parts.push('Évaluation non validée');
      }else{
+      const placement=group.poolTests?.[session]?.[a.id];
+      if(placement)parts.push('Placement hors classement · '+placement.games.map(g=>g.for+' – '+g.against+' (P'+g.pool+')').join(' / ')+' · proposition P'+placement.proposed);
       const v=cycleStats(a,session),level=cycleLevel(a,session);
       if(v.n)parts.push(v.w+' victoire(s) sur '+v.n,'Points '+v.pf+' marqués, '+v.pa+' encaissés');
       if(tagText(r))parts.push(tagText(r));
