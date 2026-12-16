@@ -1069,68 +1069,122 @@ async function carnetBad(){
   key+=':eps:'+cid;
   await initialize();
   if(!store||saveState!=='ready')throw Error('Stockage indisponible');
+  if(!Object.hasOwn(ctx,'badCycle'))throw Error('Actualise le carnet avant de lancer Badminton.');
+  const backup=ctx.badCycle;
+  if(backup){
+   if(backup.version!==1||backup.data?.active!==cid||backup.data?.classes?.length!==1||backup.data.classes[0].id!==cid)throw Error('Cycle incompatible. Rouvre la classe.');
+   if(db.epsRevision!==backup.revision)db=structuredClone(backup.data);
+  }
   let group=db.classes.find(c=>c.id===cid);
-  if(!group){group={id:cid,name:'Groupe EPS',students:[]};db.classes.push(group)}
-  db.active=cid;
-  const roster=epsRoster=new Map(ctx.students.map(a=>[a.id,a.name]));
-  for(const [id,name] of roster){
-   const a=group.students.find(x=>x.id===id);
-   if(a)a.name=name;else group.students.push({id,name,pool:''})
-  }
+  if(!group){group={id:cid,students:[]};db.classes.push(group)}
+  db.active=cid;group.name=ctx.class.name;
+  const people=ctx.students,roster=epsRoster=new Map(people.filter(a=>a.present&&!a.excused).map(a=>[a.id,a.name]));
+  const known=new Map([...(group.epsFormer||[]),...group.students].map(a=>[a.id,a]));
+  group.students=people.map(p=>{
+   const a=known.get(p.id)||{id:p.id,pool:''};known.delete(p.id);a.name=p.name;return a
+  });
+  group.epsFormer=[...known.values()];
   group.epsDates??={};
-  s=group.epsDates[ctx.date]??Math.min(7,Object.keys(group.epsDates).length);
-  function sync(){
-   if(db.active!==cid||cls()!==group)return;
-   group.epsDates[ctx.date]=s;group.activeSession=s;
-   for(const a of group.students){
-    a.absSessions??={};a.presentSessions??={};
-    a.absSessions[s]=!roster.has(a.id);a.presentSessions[s]=roster.has(a.id)
-   }
+  const used=Object.values(group.epsDates);
+  const next=used.length?Math.max(...used)+1:0;
+  const session=group.epsDates[ctx.date]??next;
+  if(session>=8)throw Error('Les huit séances sont utilisées. Ouvre un nouveau cycle dans le carnet.');
+  s=session;group.activeSession=s;
+  const h=levelHistory();
+  group.students.forEach((a,i)=>{
+   const p=people[i];
+   a.absSessions??={};a.presentSessions??={};a.dispSessions??={};
+   a.absSessions[s]=!p.present;a.presentSessions[s]=p.present&&!p.excused;a.dispSessions[s]=p.excused;
+   a.dispCycle=false
+  });
+  const rounds=tournaments().filter(t=>t.session===s);
+  const last=rounds.at(-1);
+  if(last&&!group.epsDates.hasOwnProperty(ctx.date)&&(!last.players.every(id=>roster.has(id))||last.players.length!==roster.size)&&rounds.every(t=>!t.matches.some(m=>m.sa!=null||m.sb!=null))){
+   db.tournaments=db.tournaments.filter(t=>!rounds.includes(t));delete h[s]
   }
-  sync();student=ctx.students[0].id;
+  if(s>0&&!h[s]&&h[s-1]?.validated){
+   const plan=s>=2?poolPlan(s):null;
+   const assign=plan?.assign||plan?.base||{...h[s-1].assign};
+   h[s]={assign,validated:false,source:'Reprise du carnet · à vérifier'};
+   group.fields??={};group.fields[s]={...assign}
+  }
+  tournamentId=tournaments().filter(t=>t.session===s).at(-1)?.id||'';
+  group.epsDates[ctx.date]=s;
+  if(h[s]?.assign&&!tournaments().some(t=>t.session===s)){
+   for(const id of Object.keys(h[s].assign))if(!roster.has(id))delete h[s].assign[id];
+   if([...roster.keys()].some(id=>!h[s].assign[id]))h[s].validated=false;
+  }
+  student=roster.keys().next().value;
   if(!await save())throw Error('Échec de sauvegarde');
   render();
-  msg.textContent=ctx.date.split('-').reverse().join('/')+' · '+roster.size+' participants';
+  msg.textContent='S'+(session+1)+' · '+ctx.date.split('-').reverse().join('/')+' · '+roster.size+' participants';
   send.disabled=false;
   send.onclick=async()=>{
    send.disabled=true;
    try{
     if(db.active!==cid||cls()!==group)throw Error('Reviens au groupe EPS initial.');
     const bac=page==='Évaluation BAC'||page==='Rencontres'&&meetView==='ccf';
-    const title=bac?'CCF':'S'+(s+1);
+    const title=bac?'CCF':'S'+(session+1);
+    if(!bac&&s!==session&&!confirm('Le carnet attend '+title+'. Enregistrer cette séance et conserver la préparation de S'+(s+1)+' ?'))return;
+    const standings=[];
+    if(!bac)for(const [i,t] of tournaments().filter(t=>t.session===session).entries()){
+     const ranked=ranking(t);
+     for(const [j,g] of (t.groups||[]).entries()){
+      const rows=ranked.filter(x=>g.includes(x.id)&&roster.has(x.id)&&!dispensed(x.id,session));
+      for(const row of rows){
+       const rank=row.n?1+rows.findIndex(x=>x.w===row.w&&x.diff===row.diff&&x.pf===row.pf):null;
+       standings.push({id:row.id,rotation:i+1,pool:j+1,rank,played:row.n,wins:row.w,diff:row.diff})
+      }
+     }
+    }
+
     const entries=[];
     for(const a of students()){
-     if(!roster.has(a.id)||dispensed(a.id,bac?BAC_SESSION:s))continue;
-     const r=rec(a.id,bac?BAC_SESSION:s),parts=[];
+     if(!roster.has(a.id)||dispensed(a.id,bac?BAC_SESSION:session))continue;
+     const r=rec(a.id,bac?BAC_SESSION:session),parts=[];
      if(bac){
+      if(a.pool)parts.push('Poule CCF '+a.pool);
       const b=bacResult(a.id);
       if(b.w.n)parts.push(b.w.w+' victoire(s) sur '+b.w.n);
       if(b.validated)parts.push('Note validée '+fmt(b.total)+'/20','AFL1 '+fmt(b.t+b.q)+'/12','AFL2 '+fmt(b.f)+'/'+b.a.split,'AFL3 '+fmt(b.z)+'/'+(8-b.a.split));
       else if(parts.length)parts.push('Évaluation non validée');
      }else{
-      const v=cycleStats(a,s),level=cycleLevel(a,s);
+      const v=cycleStats(a,session),level=cycleLevel(a,session);
       if(v.n)parts.push(v.w+' victoire(s) sur '+v.n,'Points '+v.pf+' marqués, '+v.pa+' encaissés');
       if(tagText(r))parts.push(tagText(r));
       if(level)parts.push('Niveau '+level);
+      const rows=standings.filter(x=>x.id===a.id);
+      for(const x of rows)parts.push('Rotation '+x.rotation+' · Poule '+x.pool+' · '+(x.rank?'Rang '+x.rank:'En attente')+' · '+x.wins+' V / '+(x.played-x.wins)+' D · Diff. '+x.diff);
+      if(!rows.length){
+       const position=h[session]?.assign?.[a.id]||group.fields?.[session]?.[a.id];
+       if(position)parts.push((h[session]?.validated?'Poule ':'Terrain proposé ')+position);
+       const index=group.diagnostics?.[session]?.indexOf(a.id);
+       if(index>=0)parts.push('Classement initial · '+(index+1))
+      }
      }
      for(const [k,l] of Object.entries({note:'Observation',success:'Réussite',role:'Rôle',split:'Barème AFL2',tech:'Degré technique',tact:'Degré tactique',train:'Degré entraînement'})){
       if(r[k]!==undefined&&r[k]!==''&&r[k]!=null)parts.push(l+' · '+r[k])
      }
-     const scores=bac?db.matches.filter(m=>m.c===cid&&m.mode==='CCF'&&m.p===a.pool&&scorePair(m.sa,m.sb,ccfTarget(m.p),ccfGap(m.p))):tournaments().filter(t=>t.session===s).flatMap(t=>t.matches.filter(m=>scorePair(m.sa,m.sb,t.target,t.gap===true)));
+     const scores=bac?db.matches.filter(m=>m.c===cid&&m.mode==='CCF'&&m.p===a.pool&&scorePair(m.sa,m.sb,ccfTarget(m.p),ccfGap(m.p))):tournaments().filter(t=>t.session===session).flatMap(t=>t.matches.filter(m=>scorePair(m.sa,m.sb,t.target,t.gap===true)));
      for(const m of scores){
       if(m.a!==a.id&&m.b!==a.id)continue;
       const own=m.a===a.id,other=own?m.b:m.a;
-      if(!dispensed(other,bac?BAC_SESSION:s))parts.push('Match · '+(own?m.sa+' – '+m.sb:m.sb+' – '+m.sa))
+      if(!dispensed(other,bac?BAC_SESSION:session))parts.push('Match · '+(own?m.sa+' – '+m.sb:m.sb+' – '+m.sa))
      }
      const details=parts.flatMap(x=>x.match(/[\s\S]{1,300}/g)||[]).map(value=>({label:'Détail',value}));
      if(details.length>40)throw Error('Trop de données pour un seul envoi.');
      if(details.length)entries.push({studentId:a.id,details})
     }
-    if(!entries.length)throw Error('Aucun résultat à transmettre pour '+title+'.');
+
     if(!confirm(title+' · '+ctx.date+' · '+entries.length+' fiche(s). Actualiser les résultats dans le carnet ?'))return;
-    if(!bac)group.epsDates[ctx.date]=s;
+
     if(!await save())throw Error('Sauvegarde impossible');
-    await call('saveSession',{id:'bad-'+title,title:'Badminton · '+title,date:ctx.date,entries});
+    const revision=crypto.randomUUID();
+    if(db.active!==cid||cls()!==group)throw Error('Rouvre la classe depuis le carnet.');
+    const data=structuredClone({classes:[group],active:cid,levels:{[cid]:levelHistory()},matches:db.matches.filter(m=>m.c===cid),tournaments:tournaments(),records:Object.fromEntries([...group.students,...group.epsFormer].filter(a=>db.records[a.id]).map(a=>[a.id,db.records[a.id]])),notes:{},epsRevision:revision});
+    for(const a of [...data.classes[0].students,...data.classes[0].epsFormer]){delete a.photo;delete a.portrait;a.name='J'+studentCode(a)}
+    await call('saveSession',{id:'bad-'+title,title:'Badminton · '+title,date:ctx.date,entries,standings,badCycle:{version:1,revision,data}});
+    db.epsRevision=revision;await save();
     msg.textContent='Enregistré';await call('close')
    }catch(e){msg.textContent=e.message}finally{send.disabled=false}
   }
