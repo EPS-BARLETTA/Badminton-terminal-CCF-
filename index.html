@@ -61,7 +61,26 @@ body>header{display:none}#nav{display:block;padding:0;position:sticky;z-index:5}
 @media(max-width:980px){.courtCols{grid-template-columns:1fr}}
 @media(max-width:650px){.courtGame{grid-template-columns:1fr 84px 1fr}.courtGame small:first-child{grid-column:1/3}.courtGame small:nth-child(5){grid-column:3;grid-row:1;text-align:right}.courtGame .duty{grid-column:1/-1}}
 </style>
-</head><body><header><small id="app-identity">VAUBAN · EPS · TERMINALE · CA4</small><h1>Badminton — Objectif BAC 2027</h1><div>Cycle pédagogique • Suivi professeur • CCF</div><div id="app-teacher"></div></header><dialog id="extras"><form method="dialog"><button>Fermer ×</button></form><h3>Outils professeur</h3><button onclick="backup()">Sauvegarder toutes les classes</button><button onclick="downloadArchive()">Copie avant mise à jour</button><button class="secondary" onclick="$('extras').close();goMain('Classes')">Gérer mes classes</button><button class="secondary" onclick="$('extras').close();goMain('Cycle')">Contenus du cycle</button><button class="secondary" onclick="$('extras').close();goMain('Cahier de texte')">Cahier de texte</button><button class="secondary" onclick="$('extras').close();goMain('Paramètres')">Paramètres</button><button class="secondary" onclick="$('extras').close();goMain('Sauvegarde')">Restaurer une sauvegarde</button><button class="secondary" onclick="$('extras').close();goMain('Tutoriel')">Guide rapide</button></dialog><nav id="nav"></nav><div id="save-indicator" role="status" aria-live="polite"></div><div id="class-layout"><aside id="class-sidebar" aria-label="Mes classes"></aside><main id="app"></main></div><script src="./roster-portraits.js?v=2"></script><script src="./lib/qrcode.js"></script><script>
+<style>
+.obsPool{background:white;border:1px solid #d6e5df;border-radius:16px;margin-top:16px;padding:14px;min-width:0}
+.obsPool h3{margin:0 0 4px}
+.obsNav,.obsTags,.obsPick{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.obsPool button{min-height:44px;background:#edf5f2;color:#234843;border:1px solid #dce8e4;padding:8px 10px;margin:0;font-size:14px}
+.obsPool button[aria-pressed=true]{background:#10594c;color:white;border-color:#10594c}
+.obsPerson{padding:9px 0;border-top:1px solid #dfebe6}
+.obsLine{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;overflow-wrap:anywhere}
+.obsTrack{display:block;color:#526b65;margin-top:4px}
+.obsPick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,252px);flex-shrink:0}
+.obsPick button{padding:4px;font-size:15px}
+.obsPick button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-5px}
+.obsPick [data-val=""][aria-pressed=true]{background:#546575}
+.obsPick [data-val="1"][aria-pressed=true]{background:#a23939}
+.obsPick [data-val="2"][aria-pressed=true]{background:#925012}
+.obsPick [data-val="3"][aria-pressed=true]{background:#225893}
+.obsPool summary{cursor:pointer;color:#285d53;padding:8px 0;font-size:14px}
+.obsPool textarea{width:100%;min-height:68px;font-size:16px}
+</style>
+<style>.obsPool,.courtTop{scroll-margin-top:135px}</style></head><body><header><small id="app-identity">VAUBAN · EPS · TERMINALE · CA4</small><h1>Badminton — Objectif BAC 2027</h1><div>Cycle pédagogique • Suivi professeur • CCF</div><div id="app-teacher"></div></header><dialog id="extras"><form method="dialog"><button>Fermer ×</button></form><h3>Outils professeur</h3><button onclick="backup()">Sauvegarder toutes les classes</button><button onclick="downloadArchive()">Copie avant mise à jour</button><button class="secondary" onclick="$('extras').close();goMain('Classes')">Gérer mes classes</button><button class="secondary" onclick="$('extras').close();goMain('Cycle')">Contenus du cycle</button><button class="secondary" onclick="$('extras').close();goMain('Cahier de texte')">Cahier de texte</button><button class="secondary" onclick="$('extras').close();goMain('Paramètres')">Paramètres</button><button class="secondary" onclick="$('extras').close();goMain('Sauvegarde')">Restaurer une sauvegarde</button><button class="secondary" onclick="$('extras').close();goMain('Tutoriel')">Guide rapide</button></dialog><nav id="nav"></nav><div id="save-indicator" role="status" aria-live="polite"></div><div id="class-layout"><aside id="class-sidebar" aria-label="Mes classes"></aside><main id="app"></main></div><script src="./roster-portraits.js?v=2"></script><script src="./lib/qrcode.js"></script><script>
 "use strict";
 const sessions=[["Reprise et diagnostic","Identifier mon niveau initial et respecter les règles du simple.",["Échanges croisés|Par deux, échanger en diagonale puis librement. Chercher 10 échanges réguliers avec replacement.|cross","Montée-descente|Matchs courts, gagnant monte et perdant descend. Observer service, déplacements et fautes.|ladder","Classement initial|Matchs en 11 points, arbitre tournant. Relever les résultats et identifier le profil de jeu.|match"],"Diagnostic déjà réalisé : quel est mon niveau actuel ?","Quel est mon point fort ? Mon point faible ? Quels faits observés le montrent ? Quel objectif pour la prochaine séance ?"],["Déplacer pour créer la rupture","Varier la profondeur et la largeur pour exploiter les espaces libres.",["Alternance long/court|Par deux, distribution haute : alterner dégagé profond et amorti. Deux séries de 10 puis inversion. Se replacer après chaque frappe.|long","Zones bonifiées|En simple, 3 points si le volant tombe directement dans une zone cible avant ou arrière, sinon 1 point. Compter les réussites.|zones","Match de transfert|Match à 11 points sans bonus. Pause à 5 : choisir une zone à exploiter avec le coach.|match"],"Quel objectif personnel vais-je travailler ? Quel indicateur mesurable vais-je relever ?","Combien de points ai-je construits en déplaçant l’adversaire ? Quelle zone ai-je exploitée ? Quel exercice dois-je reprendre ?"],["Prendre l’ascendant dès le service","Utiliser le service pour provoquer un retour favorable et construire l’attaque.",["Services ciblés|10 services courts et 10 longs dans les zones réglementaires. Compter les réussites.|service","Service et troisième frappe|Service, retour du partenaire, troisième frappe adaptée au volant reçu. Alterner les rôles.|third","Match offensif|Match en 7 ou 11 points. Un point supplémentaire si le serveur gagne dans les trois premières frappes.|third"],"Quel service vais-je privilégier et dans quelle intention ?","Quels sont mes résultats sur 10 services courts et longs ? Quel retour ai-je provoqué ? Quelle troisième frappe a été efficace ?"],["Neutraliser et renverser le rapport de force","Sortir d’une situation défavorable, se replacer puis reprendre l’initiative.",["Neutraliser l’attaque|Un joueur attaque de manière contrôlée, l’autre remet haut et profond ou joue une réponse adaptée. Inverser les rôles.|defense","Sortir de la pression|Départ en retard dans un coin, distribution adaptée. Rééquilibrer l’échange avant d’attaquer.|move","Match avec handicap|Départ 0–5, jouer jusqu’à 11. Identifier une adaptation et mesurer l’évolution de l’écart.|handicap"],"Quand je suis en difficulté, quelle réponse vais-je tester ?","Dans quelle situation ai-je neutralisé l’attaque ? Quel choix a permis de reprendre l’initiative ? Quelle évolution du score ?"],["Analyser et adapter son projet de jeu","Exploiter ses forces, une faiblesse adverse et neutraliser un coup fort adverse.",["Observation guidée|Observer un match : relever deux faits sur les forces et faiblesses des joueurs.|observe","Atelier personnel|Choisir un exercice ciblé selon son bilan : service, dégagé, amorti ou replacement. Mesurer les réussites.|zones","Aller-retour|Match aller à 11, analyse, choix tactique, match retour. Coaching d’une minute au premier joueur à 5, changement de côté.|return"],"Quel besoin prioritaire ai-je identifié ? Quel exercice vais-je choisir et pourquoi ?","Quels étaient les scores aller et retour ? Quelle stratégie ai-je changée ? Quels effets ? Quel conseil ai-je donné ou reçu ?"],["Simulation du CCF","Réinvestir les acquis en autonomie et finaliser les choix AFL2/AFL3.",["Échauffement autonome|Préparer un échauffement continu, progressif et spécifique. Adapter aux besoins individuels.|move","Poules CCF|Poules homogènes de 3 à 6, rencontres aller-retour à 11 points selon le temps disponible.|return","Coaching et bilan|Pause d’une minute au premier joueur à 5, changement de côté. Analyser les résultats et argumenter son positionnement.|observe"],"Quel échauffement vais-je réaliser ? Quel rôle AFL3 et quelle répartition 2/6, 4/4 ou 6/2 ai-je choisis ? Pourquoi ?","Quels degrés techniques et tactiques puis-je justifier ? Quels résultats le montrent ? Quels sont mes derniers axes de progrès ?"]];
 sessions.push(
@@ -585,6 +604,45 @@ function switch22(t,archive){
  const locked=archive||t.matches.some(m=>m.leg===2&&(m.sa!=null||m.sb!=null));
  return `<div class="fmt22"><b>Format des poules</b>${[1,2].map(n=>`<button aria-pressed="${n===t.legs}" onclick="format22(${n})" ${locked?'disabled':''}>${n===1?'Aller simple':'Aller-retour'}</button>`).join('')}<small>${locked?'Format verrouillé':t.matches.length+' matchs au total'}</small><div class="row" style="margin-left:auto"><b>Fin de match</b>${[false,true].map(v=>`<button aria-pressed="${!!t.gap===v}" onclick="gap23(${v})" ${archive?'disabled':''}>${v?'2 points d’écart':'Points secs'}</button>`).join('')}</div></div>`
 }
+const courtCriteria={tech:'Technique',tact:'Tactique',train:'Entraînement',arb:'Arbitrage',coach:'Coaching'};
+let courtKey='tech',courtSession=null;
+function courtObservation(t,g,archive){
+ const locked=archive||t.closed||t.session!==s||courtSession!==null&&courtSession!==s;
+ const tab=Object.keys(courtCriteria);
+ return `<section class="obsPool"><button style="float:right" onclick="document.querySelector('.courtTop').scrollIntoView()">Matchs ↑</button><h3>Observations · S${s+1}</h3>
+ <small>${locked?'Consultation · séance protégée':'Un degré par élève et par critère pour toute la séance. NO = non observé.'}</small>
+ <div class="obsNav">${tab.map(k=>`<button aria-pressed="${courtKey===k}" onclick="courtKey='${k}';this.closest('.obsPool').outerHTML=courtObservation(activeTournament(),{ids:activeTournament().groups[${g.i}],i:${g.i}},${!!archive})">${courtCriteria[k]}</button>`).join('')}</div>
+ ${obsReference(courtKey)}
+ ${g.ids.map(id=>{
+ const index=students().findIndex(a=>a.id===id),r=rec(id,s),off=dispensed(id,s)||index<0,disable=locked||off?'disabled':'';
+ const degrees=tab.map(k=>r[k]?'D'+r[k]:'–').join(' · ');
+ return `<div class="obsPerson"><div class="obsLine"><div><strong>${E(name(id))}</strong><small class="obsTrack">${off?'Hors jeu':degrees}</small></div>
+ <div class="obsPick">${['','1','2','3','4'].map(v=>`<button ${disable} data-val="${v}" aria-pressed="${String(r[courtKey]||'')===v}" onclick="poolWrite(this,${index},courtKey,this.dataset.val)">${v?'D'+v:'NO'}</button>`).join('')}</div></div>
+ <details><summary>Indicateurs et mémo <span>${r.note||r.tags?.length?'✓':''}</span></summary>
+ ${obsTags.map(([key,title,values])=>`<b>${title}</b><div class="obsTags">${values.map((v,i)=>`<button ${disable} aria-pressed="${!!r.tags?.includes(key+':'+i)}" onclick="poolWrite(this,${index},'tags','${key}:${i}')">${E(v)}</button>`).join('')}</div>`).join('')}
+ <textarea ${disable} aria-label="Mémo de séance" placeholder="Observation libre" onchange="poolWrite(this,${index},'note',this.value)">${E(r.note||'')}</textarea>
+ ${disable?'':`<button class="secondary" onclick="quickOpen(${index})">Fiche complète</button>`}</details></div>`
+ }).join('')}</section>`
+}
+function poolWrite(el,i,k,v){
+ const a=students()[i],t=activeTournament();
+ if(!a||!t||t.closed||dispensed(a.id,s)||el.disabled||courtSession!==null&&courtSession!==s)return;
+ const r=rec(a.id,s),box=el.closest('.obsPerson');
+ if(k==='tags'){
+  const tags=Array.isArray(r.tags)?r.tags:[];
+  v=tags.includes(v)?tags.filter(z=>z!==v):[...tags,v];
+  el.setAttribute('aria-pressed',String(el.getAttribute('aria-pressed')!=='true'))
+ }else if(k!=='note'){
+  for(const b of el.parentNode.children)b.setAttribute('aria-pressed',String(b===el))
+ }
+ db.records[a.id]??={};db.records[a.id][recordKey(s)]??={};
+ rec(a.id,s).updated=new Date().toISOString();
+ put(a.id,s,k,v);
+ const now=rec(a.id,s);
+ box.querySelector('.obsTrack').textContent=Object.keys(courtCriteria).map(c=>now[c]?'D'+now[c]:'–').join(' · ');
+ box.querySelector('summary span').textContent=now.note||now.tags?.length?'✓':''
+}
+
 function cards21(t,archive,plan,head,rounds){
  const ok=m=>scorePair(m.sa,m.sb,t.target,t.gap),r=ranking(t);
  const groups=t.groups.map((ids,i)=>{
@@ -611,12 +669,12 @@ function cards21(t,archive,plan,head,rounds){
     ${role&&!off&&!done?'<small class="duty">'+E(role)+'</small>':''}</div>`
   };
   return `<div class="courtView">
-   <div class="courtTop"><button class="secondary" onclick="view21(-1)">← Poules</button><b>S${s+1} · Rotation ${rounds.indexOf(t)+1}</b><span>${t.target} pts · ${t.gap?'2 pts d’écart':'points secs'}</span>${archive?'<b>Historique</b>':''}</div>
+   <div class="courtTop"><button class="secondary" onclick="view21(-1)">← Poules</button><button onclick="document.querySelector('.obsPool').scrollIntoView()">Observations ↓</button><b>S${s+1} · Rotation ${rounds.indexOf(t)+1}</b><span>${t.target} pts · ${t.gap?'2 pts d’écart':'points secs'}</span>${archive?'<b>Historique</b>':''}</div>
    <div class="courtTabs">${groups.map(z=>`<button aria-pressed="${z.i===g.i}" onclick="view21(${z.i})">P${z.i+1} <small>${z.finished?'✓':z.done+'/'+z.games.length}</small></button>`).join('')}</div>
    <div class="courtCols"><div><h3>Poule ${g.i+1} · ${g.finished?'Terminée':pending.length+' à jouer'}</h3>
    ${[1,2].slice(0,t.legs).map(n=>{const ms=g.games.filter(m=>m.leg===n);return (t.legs>1?'<h4>'+(n===1?'Aller':'Retour')+'</h4>':'')+ms.map(game).join('')}).join('')}
    ${sim&&!g.finished?btn('Simuler cette poule','fill21('+g.i+')'):''}
-   ${!archive?'<h3>Observations individuelles</h3><div class="courtTabs">'+g.ids.map(id=>{const i=students().findIndex(a=>a.id===id);return i<0?'':`<button onclick="quickOpen(${i})">${E(name(id))} ${rec(id,s).note?'✓':'＋'}</button>`}).join('')+'</div>':''}</div>
+   ${courtObservation(t,g,archive)}</div>
    <div><h3>Classement${g.finished?'':' provisoire'}</h3>
    <div class="courtRank"><div><span>Rg</span><span>Élève</span><span>V</span><span>D</span><span>Diff.</span></div>
    ${g.rows.map(v=>{const place=g.rows.findIndex(z=>z.w===v.w&&z.diff===v.diff&&z.pf===v.pf)+1;return `<div><b>${v.n?place:'–'}</b><strong>${E(name(v.id))}</strong><span>${v.w}</span><span>${v.n-v.w}</span><span>${v.diff>0?'+':''}${v.diff}</span></div>`}).join('')}</div>
@@ -917,7 +975,7 @@ function syncGymLayout(){document.body.classList.toggle("gym-focus",page==="Suiv
 async function undoTerrain(){const u=terrainUndo;if(!u||u.c!==db.active||u.s!==s)return;const cur=levelHistory()[s];if(!cur||JSON.stringify(cur.assign)!==u.after||cur.validated|| (db.tournaments||[]).some(t=>t.c===db.active&&t.session===s&&t.levelBased)){terrainUndo=null;render();return alert("Les groupes ont changé depuis cette action.")}const old=cur.assign;cur.assign=u.before;cur.validated=u.valid;if(!await save()){cur.assign=old;cur.validated=false;return}terrainUndo=null;render()}
 
 
-const obsTags=[["strength","Points forts",["Service maîtrisé","Trajectoires variées","Replacement efficace","Construction du point","Prise d’initiative","Arbitrage fiable","Conseils pertinents"]],["progress","Axes de progrès",["Service irrégulier","Replacement tardif","Jeu prévisible","Manque de mobilité","Précipitation","Arbitrage à consolider","Conseils à préciser"]]];
+const obsTags=[["strength","Points forts",["Service maîtrisé","Trajectoires variées","Replacement efficace","Construction du point","Prise d’initiative","Arbitrage fiable","Conseils pertinents","Renvoi placé","Rupture efficace"]],["progress","Axes de progrès",["Service irrégulier","Replacement tardif","Jeu prévisible","Manque de mobilité","Précipitation","Arbitrage à consolider","Conseils à préciser","Renvoi au centre","Jeu trop court"]]];
 function obsTagPanel(){const r=rec(quickObs.id,quickObs.session);return '<details class="obs-extra"><summary>Indicateurs rapides · '+(Array.isArray(r.tags)?r.tags.length:0)+' sélectionnés</summary>'+obsTags.map(([k,t,items])=>'<b>'+t+'</b><div class="row">'+items.map((v,i)=>{const key=k+":"+i;return '<button class="'+((r.tags||[]).includes(key)?"":"secondary")+'" onclick="toggleObsTag(\''+key+'\')">'+E(v)+'</button>'}).join("")+'</div>').join("")+'</details>'}
 function toggleObsTag(key){if(!quickObs||dispensed(quickObs.id,quickObs.session))return;quickFlush();const r=rec(quickObs.id,quickObs.session),tags=Array.isArray(r.tags)?r.tags:[];quickWrite("tags",tags.includes(key)?tags.filter(x=>x!==key):[...tags,key]);const el=$("quick-observation").querySelector(".obs-extra");el.outerHTML=obsTagPanel();$("quick-observation").querySelector(".obs-extra").open=true}
 function tagText(r){return obsTags.flatMap(([k,t,items])=>items.filter((_,i)=>(r.tags||[]).includes(k+":"+i)).map(v=>t+" : "+v)).join(" · ")}
@@ -1269,7 +1327,7 @@ async function carnetBad(){
   const priorScores=new Set(scoredSessions());
   let session=dates.includes(ctx.date)?playedSession(assigned):assigned;
   if(session>=8)throw Error('Les huit séances sont utilisées. Ouvre un nouveau cycle dans le carnet.');
-  s=session;group.activeSession=s;
+  s=session;courtSession=session;group.activeSession=s;
   const h=levelHistory();
   group.students.forEach((a,i)=>{
    const p=people[i];
@@ -1358,8 +1416,8 @@ async function carnetBad(){
        if(index>=0)parts.push('Classement initial · '+(index+1))
       }
      }
-     for(const [k,l] of Object.entries({note:'Observation',success:'Réussite',role:'Rôle',split:'Barème AFL2',tech:'Degré technique',tact:'Degré tactique',train:'Degré entraînement'})){
-      if(r[k]!==undefined&&r[k]!==''&&r[k]!=null)parts.push(l+' · '+r[k])
+     for(const [k,l] of Object.entries({note:'Observation',success:'Réussite',role:'Rôle',split:'Barème AFL2',tech:'Degré technique',tact:'Degré tactique',train:'Degré entraînement',arb:'Arbitrage',coach:'Coaching'})){
+      if(r[k]!==undefined&&r[k]!==''&&r[k]!=null)parts.push(l+' · '+(Object.hasOwn(courtCriteria,k)&&/^[1-4]$/.test(r[k])?'D':'')+r[k])
      }
      const scores=bac?db.matches.filter(m=>m.c===cid&&m.mode==='CCF'&&m.p===a.pool&&scorePair(m.sa,m.sb,ccfTarget(m.p),ccfGap(m.p))):tournaments().filter(t=>t.session===session).flatMap(t=>t.matches.filter(m=>scorePair(m.sa,m.sb,t.target,t.gap===true)));
      if(bac||!standings.some(x=>x.id===a.id))for(const m of scores){
