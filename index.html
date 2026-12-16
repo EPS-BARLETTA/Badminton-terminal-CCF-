@@ -141,7 +141,7 @@ function ccfSel(k,t,v){return '<div><label>'+t+'</label><select onchange="put(si
 function backup(data=db){let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download=(data===db?"badminton-sauvegarde-":"badminton-avant-v33-")+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 async function restore(el){try{let x=JSON.parse(await el.files[0].text());if(!Array.isArray(x.classes)||!Array.isArray(x.matches)||!x.records||!x.notes||!x.classes.every(c=>Array.isArray(c.students)))throw Error();if(confirm("Remplacer toutes les données locales ?")){db=x;student="";save();render()}}catch(e){alert("Fichier de sauvegarde invalide")}}
 
-function portrait(a){return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo||"")?'<img alt="" src="'+a.photo+'" style="width:48px;height:60px;object-fit:cover;border-radius:6px;vertical-align:middle">':''}
+function portrait(a){if(a?.id&&poolPhotos.has(a.id))return poolPhoto(a.id);return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo||"")?'<img alt="" src="'+a.photo+'" style="width:48px;height:60px;object-fit:cover;border-radius:6px;vertical-align:middle">':''}
 function loadTrombi(el){const file=el.files[0],target=cls();if(!file||!target)return;el.value="";let original=target.students.slice();RosterPortraits.importRoster({file,items:original.map(a=>({line:a.name,portrait:a.photo||""})),itemName:line=>({name:line}),save:async(next,error)=>{if(!db.classes.includes(target)){error("Classe indisponible.");return false}const before=target.students;const updated=next.map((item,i)=>i<original.length?{...original[i],name:item.line,photo:item.portrait||original[i].photo||""}:{id:uid(),name:item.line,photo:item.portrait||"",pool:""});if(new Set(updated.map(a=>portraitNameKey(a.name))).size!==updated.length){error("Noms en double : vérifiez les associations.");return false}target.students=updated;if(!await save()){target.students=before;error("Stockage local insuffisant.");return false}original=updated.slice();render();return true}})}
 function exportTrombi(){if(!cls()||!students().length){alert("Aucun élève à exporter.");return}const cv=document.createElement("canvas"),cols=5,cw=220,ch=245;cv.width=cols*cw;cv.height=65+Math.ceil(students().length/cols)*ch;const ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);ctx.fillStyle="#123c35";ctx.font="bold 24px sans-serif";ctx.fillText(cls().name,20,38);Promise.all(students().map(async(a,i)=>{const x=i%cols*cw,y=65+Math.floor(i/cols)*ch;ctx.fillStyle="#e4ebe8";ctx.fillRect(x+48,y+5,124,160);if(a.photo){const im=new Image();im.src=a.photo;try{await im.decode();ctx.drawImage(im,x+48,y+5,124,160)}catch(e){}}ctx.fillStyle="#19352f";ctx.font="15px sans-serif";ctx.textAlign="center";const words=a.name.split(/\s+/);let line="",yy=y+185;for(const word of words){if(ctx.measureText(line+" "+word).width>cw-12&&line){ctx.fillText(line,x+cw/2,yy);yy+=18;line=word}else line=(line+" "+word).trim()}ctx.fillText(line,x+cw/2,yy)})).then(()=>cv.toBlob(async blob=>{if(!blob){alert("Export impossible");return}const file=new File([blob],"trombinoscope.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Trombinoscope"});return}catch(e){if(e.name==="AbortError")return}}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)},"image/png"))}
 
@@ -605,28 +605,30 @@ function switch22(t,archive){
  return `<div class="fmt22"><b>Format des poules</b>${[1,2].map(n=>`<button aria-pressed="${n===t.legs}" onclick="format22(${n})" ${locked?'disabled':''}>${n===1?'Aller simple':'Aller-retour'}</button>`).join('')}<small>${locked?'Format verrouillé':t.matches.length+' matchs au total'}</small><div class="row" style="margin-left:auto"><b>Fin de match</b>${[false,true].map(v=>`<button aria-pressed="${!!t.gap===v}" onclick="gap23(${v})" ${archive?'disabled':''}>${v?'2 points d’écart':'Points secs'}</button>`).join('')}</div></div>`
 }
 const courtCriteria={tech:'Technique',tact:'Tactique',train:'Entraînement',arb:'Arbitrage',coach:'Coaching'};
+const poolPhotos=new Map();
+function poolPhoto(id){return poolPhotos.has(id)?portrait({photo:poolPhotos.get(id)}):''}
 let courtKey='tech',courtSession=null;
 function courtObservation(t,g,archive){
- const locked=archive||t.closed||t.session!==s||courtSession!==null&&courtSession!==s;
+ const locked=t.session!==s||courtSession!==null&&courtSession!==s;
  const tab=Object.keys(courtCriteria);
  return `<section class="obsPool"><button style="float:right" onclick="document.querySelector('.courtTop').scrollIntoView()">Matchs ↑</button><h3>Observations · S${s+1}</h3>
- <small>${locked?'Consultation · séance protégée':'Un degré par élève et par critère pour toute la séance. NO = non observé.'}</small>
+ <small>${locked?'Pour modifier ces observations, ouvre la date de cette séance dans le carnet.':'Un degré par élève et par critère pour toute la séance. NO = non observé.'}</small>
  <div class="obsNav">${tab.map(k=>`<button aria-pressed="${courtKey===k}" onclick="courtKey='${k}';this.closest('.obsPool').outerHTML=courtObservation(activeTournament(),{ids:activeTournament().groups[${g.i}],i:${g.i}},${!!archive})">${courtCriteria[k]}</button>`).join('')}</div>
  ${obsReference(courtKey)}
  ${g.ids.map(id=>{
  const index=students().findIndex(a=>a.id===id),r=rec(id,s),off=dispensed(id,s)||index<0,disable=locked||off?'disabled':'';
  const degrees=tab.map(k=>r[k]?'D'+r[k]:'–').join(' · ');
- return `<div class="obsPerson"><div class="obsLine"><div><strong>${E(name(id))}</strong><small class="obsTrack">${off?'Hors jeu':degrees}</small></div>
+ return `<div class="obsPerson"><div class="obsLine"><div>${poolPhoto(id)}<strong>${E(name(id))}</strong><small class="obsTrack">${off?'Hors jeu':degrees}</small></div>
  <div class="obsPick">${['','1','2','3','4'].map(v=>`<button ${disable} data-val="${v}" aria-pressed="${String(r[courtKey]||'')===v}" onclick="poolWrite(this,${index},courtKey,this.dataset.val)">${v?'D'+v:'NO'}</button>`).join('')}</div></div>
  <details><summary>Indicateurs et mémo <span>${r.note||r.tags?.length?'✓':''}</span></summary>
  ${obsTags.map(([key,title,values])=>`<b>${title}</b><div class="obsTags">${values.map((v,i)=>`<button ${disable} aria-pressed="${!!r.tags?.includes(key+':'+i)}" onclick="poolWrite(this,${index},'tags','${key}:${i}')">${E(v)}</button>`).join('')}</div>`).join('')}
- <textarea ${disable} aria-label="Mémo de séance" placeholder="Observation libre" onchange="poolWrite(this,${index},'note',this.value)">${E(r.note||'')}</textarea>
+ <textarea ${disable} aria-label="Mémo de séance" placeholder="Observation libre" oninput="poolWrite(this,${index},'note',this.value)">${E(r.note||'')}</textarea>
  ${disable?'':`<button class="secondary" onclick="quickOpen(${index})">Fiche complète</button>`}</details></div>`
  }).join('')}</section>`
 }
 function poolWrite(el,i,k,v){
  const a=students()[i],t=activeTournament();
- if(!a||!t||t.closed||dispensed(a.id,s)||el.disabled||courtSession!==null&&courtSession!==s)return;
+ if(!a||!t||t.session!==s||dispensed(a.id,s)||el.disabled||courtSession!==null&&courtSession!==s)return;
  const r=rec(a.id,s),box=el.closest('.obsPerson');
  if(k==='tags'){
   const tags=Array.isArray(r.tags)?r.tags:[];
@@ -677,7 +679,7 @@ function cards21(t,archive,plan,head,rounds){
    ${courtObservation(t,g,archive)}</div>
    <div><h3>Classement${g.finished?'':' provisoire'}</h3>
    <div class="courtRank"><div><span>Rg</span><span>Élève</span><span>V</span><span>D</span><span>Diff.</span></div>
-   ${g.rows.map(v=>{const place=g.rows.findIndex(z=>z.w===v.w&&z.diff===v.diff&&z.pf===v.pf)+1;return `<div><b>${v.n?place:'–'}</b><strong>${E(name(v.id))}</strong><span>${v.w}</span><span>${v.n-v.w}</span><span>${v.diff>0?'+':''}${v.diff}</span></div>`}).join('')}</div>
+   ${g.rows.map(v=>{const place=g.rows.findIndex(z=>z.w===v.w&&z.diff===v.diff&&z.pf===v.pf)+1;return `<div><b>${v.n?place:'–'}</b><strong>${poolPhoto(v.id)}${E(name(v.id))}</strong><span>${v.w}</span><span>${v.n-v.w}</span><span>${v.diff>0?'+':''}${v.diff}</span></div>`}).join('')}</div>
    ${archive?'':btn('Importer les fiches',"goMain('Retours')")}</div></div></div>`
  }
  if(next21&&all&&!archive&&!plan.error){
@@ -934,7 +936,7 @@ const rows=ranking({players:ids,matches:ms,session:BAC_SESSION,target,gap});
 return `<div class="hero22"><button class="secondary" onclick="goMain('Évaluation BAC')">← Toutes les poules BAC</button><strong>Poule ${E(pool)} · BAC</strong><div>${done} / ${ms.length} matchs<progress value="${done}" max="${ms.length}"></progress></div></div>
 <div class="layout22"><div>${[1,2].map(n=>{const games=ms.filter(m=>m.leg===n);return `<section class="leg32"><h3>Matchs ${n===1?'aller':'retour'} <small>${games.filter(ok).length} / ${games.length}</small></h3>${games.map(m=>`<div class="match32 ${ok(m)?'played32':''}"><b>${E(name(m.a))}</b><button style="min-height:46px;font-weight:bold" class="${scorePair(m.sa,m.sb,ccfTarget(pool),ccfGap(pool))?'green21':''}" onclick="openScore('${m.id}',true)">${m.sa==null&&m.sb==null?'Saisir':E(m.sa??'—')+' – '+E(m.sb??'—')}</button><b>${E(name(m.b))}</b><div style="grid-column:1/-1;display:flex;align-items:center;gap:8px;justify-content:center"><button class="role29 ${m.withRoles?'green21':'secondary'}" aria-pressed="${!!m.withRoles}" onclick="toggle29('${m.id}')" style="min-height:44px;font-size:14px;white-space:nowrap">${m.withRoles?'✓ Avec rôles':'Avec rôles'}</button></div>${m.withRoles?roles30(roles[m.id],m):''}</div>`).join('')}</section>`}).join('')}</div>
 <div><article><h3>Classement ${done===ms.length?'final':'provisoire'}</h3>
-${rows.map((v,i)=>`<div class="rank22"><b>${v.n?1+rows.findIndex(x=>x.w===v.w&&x.diff===v.diff&&x.pf===v.pf):'–'}</b><strong>${E(name(v.id))}</strong><small>${v.w} V · ${v.n-v.w} D<br>Diff. ${v.diff}</small></div>`).join('')}
+${rows.map((v,i)=>`<div class="rank22"><b>${v.n?1+rows.findIndex(x=>x.w===v.w&&x.diff===v.diff&&x.pf===v.pf):'–'}</b><strong>${poolPhoto(v.id)}${E(name(v.id))}</strong><small>${v.w} V · ${v.n-v.w} D<br>Diff. ${v.diff}</small></div>`).join('')}
 <details><summary>${target} points ${gap?'· 2 points d’écart':'secs'} · Modifier</summary>${'<label>Points par rencontre CCF<select onchange="setCCFTarget(pool,this.value)">'+options([7,11,15,21].map(v=>[v,v]),ccfTarget(pool))+'</select></label><label>Fin du match CCF<select onchange="setCCFGap(pool,this.value)">'+options([[0,"Points secs"],[1,"Deux points d’écart"]],ccfGap(pool)?1:0)+'</select></label>'}</details></article></div></div>`}
 
 
@@ -1302,6 +1304,19 @@ async function carnetBad(){
   if(!group){group={id:cid,students:[]};db.classes.push(group)}
   db.active=cid;group.name=ctx.class.name;
   const people=ctx.students,roster=epsRoster=new Map(people.filter(a=>a.present&&!a.excused).map(a=>[a.id,a.name]));
+  if(ctx.hasPortraits){
+   const photos=document.createElement('button');photos.textContent='Afficher les photos';photos.className='secondary';bar.append(photos);
+   photos.onclick=async()=>{
+    photos.disabled=true;
+    try{
+     if(poolPhotos.size)poolPhotos.clear();
+     else for(const [id,url] of await call('badPortraits')){
+      if(roster.has(id)&&typeof url==='string'&&url.length<=30000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url))poolPhotos.set(id,url)
+     }
+     photos.textContent=poolPhotos.size?'Masquer les photos':'Afficher les photos';render()
+    }catch(err){msg.textContent=err.message}finally{photos.disabled=false}
+   }
+  }
   const known=new Map([...(group.epsFormer||[]),...group.students].map(a=>[a.id,a]));
   group.students=people.map(p=>{
    const a=known.get(p.id)||{id:p.id,pool:''};known.delete(p.id);a.name=p.name;return a
