@@ -606,10 +606,17 @@ function switch22(t,archive){
 }
 const courtCriteria={tech:'Technique',tact:'Tactique',train:'Entraînement',arb:'Arbitrage',coach:'Coaching'};
 let courtKey='tech',courtSession=null;
+function obsDraft(){return courtSession!==null&&s===courtSession+1&&!Object.values(cls().epsDates||{}).includes(s)}
+function openLinkedPool(i){
+ gymSession(courtSession);
+ const t=activeTournament();
+ if(t){view21(Math.min(i,t.groups.length-1));document.querySelector('.obsPool')?.scrollIntoView()}
+}
 function courtObservation(t,g,archive){
- const locked=t.session!==s||courtSession!==null&&courtSession!==s;
+ const locked=t.session!==s||courtSession!==null&&courtSession!==s&&!obsDraft();
  const tab=Object.keys(courtCriteria);
  return `<section class="obsPool"><button style="float:right" onclick="document.querySelector('.courtTop').scrollIntoView()">Matchs ↑</button><h3>Observations · S${s+1}</h3>
+ ${courtSession!==null&&courtSession!==s?`<aside style="padding:10px;background:#fff2cd;color:#49370d">${obsDraft()?'Préparation S'+(s+1)+' · Les saisies seront conservées dans le cycle pour S'+(s+1)+'.':''} La fiche du jour correspond à S${courtSession+1}. <button onclick="openLinkedPool(${g.i})">Revenir à S${courtSession+1}</button></aside>`:''}
  <small>${locked?'Pour modifier ces observations, ouvre la date de cette séance dans le carnet.':'Un degré par élève et par critère pour toute la séance. NO = non observé.'}</small>
  <div class="obsNav">${tab.map(k=>`<button aria-pressed="${courtKey===k}" onclick="courtKey='${k}';this.closest('.obsPool').outerHTML=courtObservation(activeTournament(),{ids:activeTournament().groups[${g.i}],i:${g.i}},${!!archive})">${courtCriteria[k]}</button>`).join('')}</div>
  ${obsReference(courtKey)}
@@ -626,7 +633,7 @@ function courtObservation(t,g,archive){
 }
 function poolWrite(el,i,k,v){
  const a=students()[i],t=activeTournament();
- if(!a||!t||t.session!==s||dispensed(a.id,s)||el.disabled||courtSession!==null&&courtSession!==s)return;
+ if(!a||!t||t.session!==s||dispensed(a.id,s)||el.disabled||courtSession!==null&&courtSession!==s&&!obsDraft())return;
  const r=rec(a.id,s),box=el.closest('.obsPerson');
  if(k==='tags'){
   const tags=Array.isArray(r.tags)?r.tags:[];
