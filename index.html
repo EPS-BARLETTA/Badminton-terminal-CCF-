@@ -1086,9 +1086,24 @@ async function carnetBad(){
   });
   group.epsFormer=[...known.values()];
   group.epsDates??={};
+  // Recover a single unambiguous legacy date even if the next lesson is opened first.
+  const dates=Object.keys(group.epsDates);
+  const scoredSessions=()=>[...new Set(tournaments().filter(t=>t.matches.some(m=>scorePair(m.sa,m.sb,t.target,t.gap===true))).map(t=>t.session))];
+  if(dates.length===1&&dates[0]<ctx.date&&scoredSessions().length===1&&scoredSessions()[0]===group.epsDates[dates[0]]+1)group.epsDates[dates[0]]=scoredSessions()[0];
   const used=Object.values(group.epsDates);
   const next=used.length?Math.max(...used)+1:0;
-  const session=group.epsDates[ctx.date]??next;
+  const assigned=group.epsDates[ctx.date]??next;
+  // A preparation can be open while the scored rotations belong to another session.
+  function playedSession(fallback){
+   const scored=scoredSessions();
+   const available=scored.filter(n=>Number.isInteger(n)&&n>=0&&n<8&&!Object.entries(group.epsDates).some(([day,j])=>day!==ctx.date&&j===n));
+   if(available.includes(fallback)||available.length!==1)return fallback;
+   const candidate=available[0];
+   if(candidate<fallback||Object.keys(group.epsDates).some(day=>day>ctx.date))return fallback;
+   return candidate
+  }
+  const priorScores=new Set(scoredSessions());
+  let session=dates.includes(ctx.date)?playedSession(assigned):assigned;
   if(session>=8)throw Error('Les huit séances sont utilisées. Ouvre un nouveau cycle dans le carnet.');
   s=session;group.activeSession=s;
   const h=levelHistory();
@@ -1101,6 +1116,7 @@ async function carnetBad(){
   const rounds=tournaments().filter(t=>t.session===s);
   const last=rounds.at(-1);
   if(last&&!group.epsDates.hasOwnProperty(ctx.date)&&(!last.players.every(id=>roster.has(id))||last.players.length!==roster.size)&&rounds.every(t=>!t.matches.some(m=>m.sa!=null||m.sb!=null))){
+   if(!confirm('Appel différent de la préparation S'+(s+1)+'. Refaire les poules avec les participants du jour ? Annuler conserve la préparation et quitte la séance.')){await call('close',{cancelled:true});return}
    db.tournaments=db.tournaments.filter(t=>!rounds.includes(t));delete h[s]
   }
   if(s>0&&!h[s]&&h[s-1]?.validated){
@@ -1125,8 +1141,13 @@ async function carnetBad(){
    try{
     if(db.active!==cid||cls()!==group)throw Error('Reviens au groupe EPS initial.');
     const bac=page==='Évaluation BAC'||page==='Rencontres'&&meetView==='ccf';
+    if(!bac){
+     const played=playedSession(session);
+     if(!priorScores.has(played)||dates.includes(ctx.date))session=played;
+     group.epsDates[ctx.date]=session;
+    }
     const title=bac?'CCF':'S'+(session+1);
-    if(!bac&&s!==session&&!confirm('Le carnet attend '+title+'. Enregistrer cette séance et conserver la préparation de S'+(s+1)+' ?'))return;
+    if(!bac&&s!==session&&!tournaments().some(t=>t.session===session&&t.matches.some(m=>scorePair(m.sa,m.sb,t.target,t.gap===true)))&&!confirm('Le carnet attend '+title+'. Enregistrer cette séance et conserver la préparation de S'+(s+1)+' ?'))return;
     const standings=[];
     if(!bac)for(const [i,t] of tournaments().filter(t=>t.session===session).entries()){
      const ranked=ranking(t);
@@ -1155,7 +1176,15 @@ async function carnetBad(){
       if(tagText(r))parts.push(tagText(r));
       if(level)parts.push('Niveau '+level);
       const rows=standings.filter(x=>x.id===a.id);
-      for(const x of rows)parts.push('Rotation '+x.rotation+' · Poule '+x.pool+' · '+(x.rank?'Rang '+x.rank:'En attente')+' · '+x.wins+' V / '+(x.played-x.wins)+' D · Diff. '+x.diff);
+      for(const x of rows){
+       parts.push('Rotation '+x.rotation+' · Poule '+x.pool+' · '+(x.rank?'Rang '+x.rank:'En attente')+' · '+x.wins+' V / '+(x.played-x.wins)+' D · Diff. '+x.diff);
+       const round=tournaments().filter(t=>t.session===session)[x.rotation-1];
+       for(const m of round.matches){
+        if(m.g!==x.pool-1||!scorePair(m.sa,m.sb,round.target,round.gap===true)||(m.a!==a.id&&m.b!==a.id))continue;
+        const own=m.a===a.id;
+        if(!dispensed(own?m.b:m.a,session))parts.push('Match · '+(own?m.sa+' – '+m.sb:m.sb+' – '+m.sa))
+       }
+      }
       if(!rows.length){
        const position=h[session]?.assign?.[a.id]||group.fields?.[session]?.[a.id];
        if(position)parts.push((h[session]?.validated?'Poule ':'Terrain proposé ')+position);
@@ -1167,7 +1196,7 @@ async function carnetBad(){
       if(r[k]!==undefined&&r[k]!==''&&r[k]!=null)parts.push(l+' · '+r[k])
      }
      const scores=bac?db.matches.filter(m=>m.c===cid&&m.mode==='CCF'&&m.p===a.pool&&scorePair(m.sa,m.sb,ccfTarget(m.p),ccfGap(m.p))):tournaments().filter(t=>t.session===session).flatMap(t=>t.matches.filter(m=>scorePair(m.sa,m.sb,t.target,t.gap===true)));
-     for(const m of scores){
+     if(bac||!standings.some(x=>x.id===a.id))for(const m of scores){
       if(m.a!==a.id&&m.b!==a.id)continue;
       const own=m.a===a.id,other=own?m.b:m.a;
       if(!dispensed(other,bac?BAC_SESSION:session))parts.push('Match · '+(own?m.sa+' – '+m.sb:m.sb+' – '+m.sa))
@@ -1183,7 +1212,7 @@ async function carnetBad(){
     if(db.active!==cid||cls()!==group)throw Error('Rouvre la classe depuis le carnet.');
     const data=structuredClone({classes:[group],active:cid,levels:{[cid]:levelHistory()},matches:db.matches.filter(m=>m.c===cid),tournaments:tournaments(),records:Object.fromEntries([...group.students,...group.epsFormer].filter(a=>db.records[a.id]).map(a=>[a.id,db.records[a.id]])),notes:{},epsRevision:revision});
     for(const a of [...data.classes[0].students,...data.classes[0].epsFormer]){delete a.photo;delete a.portrait;a.name='J'+studentCode(a)}
-    await call('saveSession',{id:'bad-'+title,title:'Badminton · '+title,date:ctx.date,entries,standings,badCycle:{version:1,revision,data}});
+    await call('saveSession',{id:'bad-'+title,previousKey:!bac&&assigned!==session?'bad-S'+(assigned+1):undefined,title:'Badminton · '+title,date:ctx.date,entries,standings,badCycle:{version:1,revision,data}});
     db.epsRevision=revision;await save();
     msg.textContent='Enregistré';await call('close')
    }catch(e){msg.textContent=e.message}finally{send.disabled=false}
