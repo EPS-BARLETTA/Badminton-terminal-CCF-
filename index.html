@@ -1070,6 +1070,7 @@ async function carnetBad(){
   await initialize();
   if(!store||saveState!=='ready')throw Error('Stockage indisponible');
   if(!Object.hasOwn(ctx,'badCycle'))throw Error('Actualise le carnet avant de lancer Badminton.');
+  bar.querySelector('strong').textContent=ctx.class.name;
   const backup=ctx.badCycle;
   if(backup){
    if(backup.version!==1||backup.data?.active!==cid||backup.data?.classes?.length!==1||backup.data.classes[0].id!==cid)throw Error('Cycle incompatible. Rouvre la classe.');
@@ -1176,7 +1177,6 @@ async function carnetBad(){
      if(details.length)entries.push({studentId:a.id,details})
     }
 
-    if(!confirm(title+' · '+ctx.date+' · '+entries.length+' fiche(s). Actualiser les résultats dans le carnet ?'))return;
 
     if(!await save())throw Error('Sauvegarde impossible');
     const revision=crypto.randomUUID();
