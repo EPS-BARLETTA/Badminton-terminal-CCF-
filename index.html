@@ -612,17 +612,61 @@ function openLinkedPool(i){
  const t=activeTournament();
  if(t){view21(Math.min(i,t.groups.length-1));document.querySelector('.obsPool')?.scrollIntoView()}
 }
+function preProfile(records,last=7){
+ const levels={},history=[];
+ let tags=[],memo='';
+ for(let i=0;i<=Math.min(last,7);i++){
+  const r=records?.[i<6?i:'S'+(i+1)]||{},values=[];
+  for(const [k,label] of Object.entries(courtCriteria)){
+   if(!/^[1-4]$/.test(r[k]))continue;
+   levels[k]={value:r[k],source:i};values.push(label+' D'+r[k]);
+  }
+  if(Array.isArray(r.tags)){
+   tags=r.tags;
+   values.push(...obsTags.flatMap(([k,title,items])=>items.filter((_,j)=>tags.includes(k+':'+j)).map(item=>title+' · '+item)));
+   if(!tags.length)values.push('Indicateurs effacés');
+  }
+  if(r.note){memo='S'+(i+1)+' · '+r.note;values.push(r.note)}
+  if(values.length)history.push({i,values});
+ }
+ return {levels,tags,memo,history};
+}
+function preSummary(records,dates,escape){
+ const {levels,tags,memo,history}=preProfile(records);
+ if(!history.length)return '';
+ const badges=Object.entries(courtCriteria).map(([k,label])=>{
+  const l=levels[k];
+  return '<span style="display:inline-block;background:#e4f5ee;padding:7px;border-radius:8px;margin:2px">'+label+' <b>'+(l?'D'+l.value+'</b> · S'+(l.source+1):'—</b>')+'</span>';
+ }).join('');
+ const rows=history.reverse().map(({i,values})=>{
+  const date=Object.keys(dates||{}).find(d=>Number(dates[d])===i);
+  return '<div style="padding:8px;border-top:1px solid #ccdcd5"><b>S'+(i+1)+(date?' · '+escape(date.split('-').reverse().join('/')):'')+'</b><br>'+escape(values.join(' · '))+'</div>';
+ }).join('');
+ const points=obsTags.map(([k,title,items])=>{
+  const v=items.filter((_,j)=>tags.includes(k+':'+j));
+  return v.length?'<div><b>'+title+'</b> · '+escape(v.join(', '))+'</div>':'';
+ }).join('');
+ return '<div style="padding:12px;background:white;border-radius:12px;overflow-wrap:anywhere"><b>Profil pré-CCF · Derniers niveaux observés</b><div>'+badges+'</div>'+points+(memo?'<div>Dernier mémo · '+escape(memo)+'</div>':'')+'<details><summary style="cursor:pointer;padding:10px 0">Historique des observations ('+history.length+')</summary>'+rows+'</details></div>';
+}
+function poolProfile(id){
+ const r=rec(id,s),p=preProfile(db.records[id],s);
+ return {...r,tags:p.tags,...Object.fromEntries(Object.entries(p.levels).map(([k,l])=>[k,l.value]))};
+}
+function levelTrail(id){
+ const levels=preProfile(db.records[id],s).levels;
+ return Object.keys(courtCriteria).map(k=>levels[k]?'D'+levels[k].value+' (S'+(levels[k].source+1)+')':'–').join(' · ');
+}
 function courtObservation(t,g,archive){
  const locked=t.session!==s||courtSession!==null&&courtSession!==s&&!obsDraft();
  const tab=Object.keys(courtCriteria);
  return `<section class="obsPool"><button style="float:right" onclick="document.querySelector('.courtTop').scrollIntoView()">Matchs ↑</button><h3>Observations · S${s+1}</h3>
  ${courtSession!==null&&courtSession!==s?`<aside style="padding:10px;background:#fff2cd;color:#49370d">${obsDraft()?'Préparation S'+(s+1)+' · Les saisies seront conservées dans le cycle pour S'+(s+1)+'.':''} La fiche du jour correspond à S${courtSession+1}. <button onclick="openLinkedPool(${g.i})">Revenir à S${courtSession+1}</button></aside>`:''}
- <small>${locked?'Pour modifier ces observations, ouvre la date de cette séance dans le carnet.':'Un degré par élève et par critère pour toute la séance. NO = non observé.'}</small>
+ <small>${locked?'Pour modifier ces observations, ouvre la date de cette séance dans le carnet.':'Profil pré-CCF · Dernier degré connu et séance d’origine. NO retire la saisie du jour et réaffiche le degré précédent.'}</small>
  <div class="obsNav">${tab.map(k=>`<button aria-pressed="${courtKey===k}" onclick="courtKey='${k}';this.closest('.obsPool').outerHTML=courtObservation(activeTournament(),{ids:activeTournament().groups[${g.i}],i:${g.i}},${!!archive})">${courtCriteria[k]}</button>`).join('')}</div>
  ${obsReference(courtKey)}
  ${g.ids.map(id=>{
- const index=students().findIndex(a=>a.id===id),r=rec(id,s),off=dispensed(id,s)||index<0,disable=locked||off?'disabled':'';
- const degrees=tab.map(k=>r[k]?'D'+r[k]:'–').join(' · ');
+ const index=students().findIndex(a=>a.id===id),r=poolProfile(id),off=dispensed(id,s)||index<0,disable=locked||off?'disabled':'';
+ const degrees=levelTrail(id);
  return `<div class="obsPerson"><div class="obsLine"><div><strong>${E(name(id))}</strong><small class="obsTrack">${off?'Hors jeu':degrees}</small></div>
  <div class="obsPick">${['','1','2','3','4'].map(v=>`<button ${disable} data-val="${v}" aria-pressed="${String(r[courtKey]||'')===v}" onclick="poolWrite(this,${index},courtKey,this.dataset.val)">${v?'D'+v:'NO'}</button>`).join('')}</div></div>
  <details><summary>Indicateurs et mémo <span>${r.note||r.tags?.length?'✓':''}</span></summary>
@@ -636,7 +680,7 @@ function poolWrite(el,i,k,v){
  if(!a||!t||t.session!==s||dispensed(a.id,s)||el.disabled||courtSession!==null&&courtSession!==s&&!obsDraft())return;
  const r=rec(a.id,s),box=el.closest('.obsPerson');
  if(k==='tags'){
-  const tags=Array.isArray(r.tags)?r.tags:[];
+  const tags=poolProfile(a.id).tags;
   v=tags.includes(v)?tags.filter(z=>z!==v):[...tags,v];
   el.setAttribute('aria-pressed',String(el.getAttribute('aria-pressed')!=='true'))
  }else if(k!=='note'){
@@ -645,8 +689,9 @@ function poolWrite(el,i,k,v){
  db.records[a.id]??={};db.records[a.id][recordKey(s)]??={};
  rec(a.id,s).updated=new Date().toISOString();
  put(a.id,s,k,v);
- const now=rec(a.id,s);
- box.querySelector('.obsTrack').textContent=Object.keys(courtCriteria).map(c=>now[c]?'D'+now[c]:'–').join(' · ');
+ const now=poolProfile(a.id);
+ if(k===courtKey)for(const b of el.parentNode.children)b.setAttribute('aria-pressed',String(b.dataset.val===String(now[k]||'')));
+ box.querySelector('.obsTrack').textContent=levelTrail(a.id);
  box.querySelector('summary span').textContent=now.note||now.tags?.length?'✓':''
 }
 
@@ -855,8 +900,12 @@ function openDiagnostic(){s=0;classView="levels";if(!levelHistory()[0])initLevel
 function sessionStrip(){return '<article class="session-strip"><div class="row"><b>Séance de travail</b>'+tabs()+'</div><p>'+E(sessions[s][0])+'</p></article>'}
 function simpleLevels(){const hist=levelHistory(),cur=hist[s];let h='<article><h3>'+(s===0?"Diagnostic · niveau initial":"S"+(s+1)+" · groupes de niveau")+'</h3>';if(!cur)return h+'<p>'+(s===0?"Affectez les élèves aux terrains du diagnostic.":"Reprenez les groupes validés de la séance précédente. Les résultats complets proposent des échanges.")+'</p>'+btn(s===0?"Renseigner les terrains":"Reprendre et actualiser les groupes","initLevels()")+'</article>';h+='<p><b>'+(cur.validated?"Groupes validés":"Groupes à valider")+'</b> · '+E(cur.source)+'</p><div class="row">'+btn("Valider les groupes","validateLevels()")+(s<7?btn("Préparer S"+(s+2),"nextLevels()"):btn("Préparer les poules BAC","transferLevels()"))+btn("Saisir les matchs","classSub(\'matches\')")+'</div></article>';const nums=[...new Set(Object.values(cur.assign).filter(Boolean).map(Number))].sort((a,b)=>a-b);h+='<article><h3>Composition actuelle</h3><div class="level-summary">'+[...nums,0].map(n=>{const g=eligible(s).filter(a=>Number(cur.assign[a.id]||0)===n);return g.length?'<div class="panel"><b>'+(n?"Terrain "+n:"Non affectés")+' · '+g.length+'</b><p>'+g.map(a=>E(a.name)).join(" · ")+'</p></div>':""}).join("")+'</div></article>';h+=terrainBoard();return h}
 let edit25=false,open25=null;
+function classPreSummary(){
+ if(!cls())return '';
+ return '<details style="padding:12px"><summary style="cursor:pointer;font-weight:bold">Synthèse pré-CCF · '+students().length+' élèves</summary><small>Repères du cycle, sans incidence automatique sur la note du bac.</small>'+students().map(a=>'<article><b>'+E(a.name)+'</b>'+(preSummary(db.records[a.id],cls().epsDates,E)||' · Non observé')+'</article>').join('')+'</details>';
+}
 function bacHeader(){
- return `<div class="row bac34"><button class="secondary" onclick="goMain('Évaluation BAC')">Poules et matchs</button><button class="secondary" onclick="bacView='marks';page='Évaluation BAC';render()">Notation et résultats</button></div>`
+ return `<div class="row bac34"><button class="secondary" onclick="goMain('Évaluation BAC')">Poules et matchs</button><button class="secondary" onclick="bacView='marks';page='Évaluation BAC';render()">Notation et résultats</button></div>`+classPreSummary()
 }
 function data25(){
  const players=eligible(BAC_SESSION),ms=db.matches.filter(m=>m.c===db.active&&m.mode==='CCF'),t=tournaments().filter(t=>t.levelBased&&t.groups.length).at(-1);
